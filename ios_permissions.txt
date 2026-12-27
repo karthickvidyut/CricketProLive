@@ -1,0 +1,4 @@
+<key>NSCameraUsageDescription</key>
+<string>Record cricket replay clips.</string>
+<key>NSMicrophoneUsageDescription</key>
+<string>Record audio with cricket replay clips.</string>
