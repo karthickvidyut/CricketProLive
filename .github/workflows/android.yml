@@ -38,8 +38,22 @@ jobs:
         working-directory: android
         run: ./gradlew app:assembleRelease -x :image_picker_android:lintVitalAnalyzeRelease
 
+      - name: Collect generated APK
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          echo "Searching for generated APK files..."
+          find . -type f -name '*.apk' -not -path './.git/*' -not -path './artifacts/*' -print
+          find . -type f -name '*.apk' -not -path './.git/*' -not -path './artifacts/*' -exec cp {} artifacts/ \;
+          if ! find artifacts -maxdepth 1 -type f -name '*.apk' -print -quit | grep -q .; then
+            echo "ERROR: Gradle reported success, but no APK was found."
+            exit 1
+          fi
+          ls -lh artifacts/
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: CricketProLive-APK
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: artifacts/*.apk
+          if-no-files-found: error
