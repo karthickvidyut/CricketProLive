@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:camera/camera.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
@@ -134,7 +134,7 @@ class _MatchPageState extends State<MatchPage>{
   final result=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
     title:Text('Edit delivery ${index+1}'),
     content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-      DropdownButtonFormField<String>(value:kind,decoration:const InputDecoration(labelText:'Delivery type'),items:['run','wide','no-ball','bye','leg-bye','penalty','wicket'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>refresh(()=>kind=v??kind)),
+      DropdownButtonFormField<String>(initialValue:kind,decoration:const InputDecoration(labelText:'Delivery type'),items:['run','wide','no-ball','bye','leg-bye','penalty','wicket'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>refresh(()=>kind=v??kind)),
       const SizedBox(height:8),const Text('Bat runs'),
       Wrap(spacing:5,children:[0,1,2,3,4,6].map((v)=>ChoiceChip(label:Text('$v'),selected:bat==v,onSelected:(_)=>refresh(()=>bat=v))).toList()),
       const SizedBox(height:8),TextFormField(initialValue:'$extra',keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Total extras'),onChanged:(v)=>extra=int.tryParse(v)??extra),
@@ -154,7 +154,7 @@ class _MatchPageState extends State<MatchPage>{
  }
  void undo(){if(balls.isEmpty)return;setState((){final b=balls.removeLast();runs-=b.bat+b.extra;wickets-=b.wicket;legal-=b.legal;});}
  Future<void> save()async{await LocalStore.saveMatch({'title':'${batCtl.text} vs ${bowlCtl.text}','overs':overs,'batting':batCtl.text,'bowling':bowlCtl.text,'runs':runs,'wickets':wickets,'deliveryCount':legal,'balls':jsonEncode(balls.map((e)=>e.toJson()).toList()),'created':DateTime.now().toIso8601String()});if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Match saved on this device')));}
- Future<void> record()async{try{final cams=await availableCameras();if(cams.isEmpty)throw Exception('No camera found');final path=await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>RecordPage(camera:cams.first)));if(path!=null)setState(()=>videoPath=path);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Camera unavailable: $e')));}}
+ Future<void> record()async{try{final cams=await availableCameras();if(!mounted)return;if(cams.isEmpty)throw Exception('No camera found');final path=await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>RecordPage(camera:cams.first)));if(!mounted)return;if(path!=null)setState(()=>videoPath=path);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Camera unavailable: $e')));}}
  void replay() {if(videoPath==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Record a replay clip first.')));return;}Navigator.push(context,MaterialPageRoute(builder:(_)=>VideoPage(path:videoPath!)));}
  Widget scoreButton(String t,VoidCallback f)=>FilledButton(onPressed:f,style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(vertical:16)),child:Text(t,style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold)));
  @override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.all(14),children:[
