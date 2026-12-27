@@ -78,3 +78,22 @@ This project uses the requested local/custom rule: every recorded delivery incre
 - Keep the supplied `pubspec.yaml`; do not add `material_ui`.
 
 Validation note: this source package has been statically patched but could not be run through `flutter analyze` or built in this environment because the Flutter/Dart SDK is not installed. The ZIP is source code, not a verified APK.
+
+
+## Analyzer follow-up patch
+
+Applied fixes for the three diagnostics reported by the user's Flutter 3.47-era analyzer:
+- Material import changed to `package:material_ui/material_ui.dart`.
+- `DropdownButtonFormField` uses `initialValue` instead of deprecated `value`.
+- Camera recording flow checks `mounted` after asynchronous operations before using `BuildContext` or calling `setState`.
+
+Please rerun `flutter analyze lib` in GitHub Actions to verify against the exact Flutter SDK and dependency resolution used by the workflow.
+
+
+## Required dependency for Flutter 3.47+
+
+The analyzer's Flutter SDK recommends the standalone Material package. `pubspec.yaml` now includes `material_ui: ^1.0.0`, and `lib/main.dart` imports `package:material_ui/material_ui.dart`. Upload BOTH files to the repository at their exact paths:
+- `pubspec.yaml` (repository root)
+- `lib/main.dart`
+
+After both commits, let GitHub Actions run `flutter pub get` before `flutter analyze lib`.
