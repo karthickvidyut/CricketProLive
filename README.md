@@ -68,3 +68,13 @@ This project uses the requested local/custom rule: every recorded delivery incre
 - Virtual toss screen provides a heads/tails coin flip.
 - Live weather requires integration with a weather API and network permission; the current screen is a placeholder.
 - Online poll sharing, multi-device responses, cloud player-photo storage, durable role persistence, match summary awards and notifications require the online backend phase.
+
+
+## Updated source handoff (27 Dec 2026)
+
+- `lib/main.dart` uses the standard Flutter Material import (`package:flutter/material.dart`).
+- The match database now stores `deliveryCount`, matching the save and history code, and includes a version-1-to-version-2 migration.
+- The overs dropdown safely handles a nullable selection.
+- Keep the supplied `pubspec.yaml`; do not add `material_ui`.
+
+Validation note: this source package has been statically patched but could not be run through `flutter analyze` or built in this environment because the Flutter/Dart SDK is not installed. The ZIP is source code, not a verified APK.
