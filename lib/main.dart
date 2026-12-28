@@ -110,7 +110,7 @@ class _HomePageState extends State<HomePage> {
   int tab=0;
   @override Widget build(BuildContext context)=>Scaffold(
     appBar: AppBar(title: const Text('🏏 CricketPro Live'), actions:[IconButton(icon:const Icon(Icons.info_outline),onPressed:()=>showAboutDialog(context:context,applicationName:'CricketPro Live',children:[const Text('Offline cricket scorer with local video replay.')]))]),
-    body: IndexedStack(index:tab,children:const [DashboardPage(),TeamsPage(),RegistrationPage(),EventsPage(),MatchPage(),HistoryPage()]),
+    body: IndexedStack(index:tab,children:[DashboardPage(onNavigate:(v)=>setState(()=>tab=v)),const TeamsPage(),const RegistrationPage(),const EventsPage(),const MatchPage(),const HistoryPage()]),
     bottomNavigationBar: NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [
       NavigationDestination(icon:Icon(Icons.dashboard_outlined),selectedIcon:Icon(Icons.dashboard),label:'Home'),
       NavigationDestination(icon:Icon(Icons.groups_outlined),selectedIcon:Icon(Icons.groups),label:'Teams'),
@@ -123,7 +123,8 @@ class _HomePageState extends State<HomePage> {
 
 
 class DashboardPage extends StatefulWidget {
- const DashboardPage({super.key});
+ final ValueChanged<int> onNavigate;
+ const DashboardPage({super.key,required this.onNavigate});
  @override State<DashboardPage> createState()=>_DashboardPageState();
 }
 class _DashboardPageState extends State<DashboardPage> {
@@ -172,10 +173,10 @@ class _DashboardPageState extends State<DashboardPage> {
     ] else const Text('Enter the cricket ground ZIP code to see current conditions and a seven-day forecast.')
    ]))),
    const SizedBox(height:12),Text('Quick access',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
-   const Card(child:ListTile(leading:Icon(Icons.groups,color:Color(0xff167cba)),title:Text('Manage teams'),subtitle:Text('Create teams and manage players'))),
-   const Card(child:ListTile(leading:Icon(Icons.person_add_alt_1,color:Color(0xff00a878)),title:Text('Player registration'),subtitle:Text('Register player profile, email and optional photo'))),
-   const Card(child:ListTile(leading:Icon(Icons.scoreboard,color:Color(0xff00a878)),title:Text('Live scoring'),subtitle:Text('Six-ball tracker, batsman stats and commentary'))),
-   const Card(child:ListTile(leading:Icon(Icons.video_library,color:Color(0xff9b65cf)),title:Text('Slow-motion replay'),subtitle:Text('Review clips at 0.25×, 0.5×, 0.75× and normal speed')))
+   Card(child:ListTile(onTap:()=>widget.onNavigate(1),leading:const Icon(Icons.groups,color:Color(0xff167cba)),title:const Text('Registered players'),subtitle:const Text('View registered player profiles'))),
+   Card(child:ListTile(onTap:()=>widget.onNavigate(2),leading:const Icon(Icons.person_add_alt_1,color:Color(0xff00a878)),title:const Text('Player registration'),subtitle:const Text('Register player profile, email and optional photo'))),
+   Card(child:ListTile(onTap:()=>widget.onNavigate(4),leading:const Icon(Icons.scoreboard,color:Color(0xff00a878)),title:const Text('Live scoring / Umpire'),subtitle:const Text('Open umpire scoring screen and match controls'))),
+   Card(child:ListTile(onTap:()=>widget.onNavigate(4),leading:const Icon(Icons.video_library,color:Color(0xff9b65cf)),title:const Text('Recording & DRS'),subtitle:const Text('Open match screen for recording, replay and DRS')))
   ]);
  }
 }
@@ -188,26 +189,17 @@ Future<String?> askText(BuildContext c,String title,[String initial='']) async {
 }
 class TeamsPage extends StatefulWidget { const TeamsPage({super.key}); @override State<TeamsPage> createState()=>_TeamsPageState(); }
 class _TeamsPageState extends State<TeamsPage> {
-  List<Map<String,Object?>> teams=[];
-  @override void initState(){super.initState();load();}
-  Future<void> load() async {teams=await LocalStore.teams();if(mounted)setState((){});}
-  Future<void> create() async {final n=await askText(context,'New team');if(n!=null&&n.isNotEmpty){await LocalStore.addTeam(n);await load();}}
-  Future<void> players(Map<String,Object?> team) async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>PlayersPage(teamId:team['id'] as int,teamName:team['name'] as String)));await load();}
-  @override Widget build(BuildContext c)=>Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-    Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('Your teams',style:Theme.of(c).textTheme.headlineSmall),FilledButton.icon(onPressed:create,icon:const Icon(Icons.add),label:const Text('Add team'))]),
-    const SizedBox(height:12),Expanded(child:teams.isEmpty?const Center(child:Text('Create a team to add players.')):ListView(children:teams.map((t)=>Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.shield)),title:Text(t['name'] as String),subtitle:const Text('Tap to manage players'),onTap:()=>players(t),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='rename'){final n=await askText(c,'Rename team',t['name'] as String);if(n!=null&&n.isNotEmpty)await LocalStore.renameTeam(t['id'] as int,n);}else{await LocalStore.deleteTeam(t['id'] as int);}await load();},itemBuilder:(_)=>const [PopupMenuItem(value:'rename',child:Text('Rename')),PopupMenuItem(value:'delete',child:Text('Delete'))])))).toList()))
-  ]));
-}
-class PlayersPage extends StatefulWidget {final int teamId;final String teamName;const PlayersPage({super.key,required this.teamId,required this.teamName});@override State<PlayersPage> createState()=>_PlayersPageState();}
-class _PlayersPageState extends State<PlayersPage>{
  List<Map<String,Object?>> players=[];
  @override void initState(){super.initState();load();}
- Future<void> load()async{players=await LocalStore.players(widget.teamId);if(mounted)setState((){});}
- Future<void> add()async{final n=await askText(context,'Add player');if(n!=null&&n.isNotEmpty){await LocalStore.addPlayer(widget.teamId,n);await load();}}
- @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:Text(widget.teamName)),floatingActionButton:FloatingActionButton.extended(onPressed:add,icon:const Icon(Icons.person_add),label:const Text('Add player')),body:ListView(children:players.map((x)=>ListTile(leading:const Icon(Icons.person),title:Text(x['name'] as String),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='edit'){final n=await askText(c,'Edit player',x['name'] as String);if(n!=null&&n.isNotEmpty)await LocalStore.editPlayer(x['id'] as int,n);}else{await LocalStore.deletePlayer(x['id'] as int);}await load();},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'delete',child:Text('Delete'))]))).toList()));
+ Future<void> load() async {final rows=await LocalStore.profiles();if(mounted)setState(()=>players=rows);}
+ @override Widget build(BuildContext c)=>RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
+  Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('Registered players',style:Theme.of(c).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w800)),IconButton(tooltip:'Refresh registered players',onPressed:load,icon:const Icon(Icons.refresh))]),
+  const Text('This page shows registered player profiles only. Add or edit players from Player registration.'),
+  const SizedBox(height:12),
+  if(players.isEmpty)const Card(child:Padding(padding:EdgeInsets.all(18),child:Text('No registered players yet. Open Player registration to add a player.'))),
+  ...players.map((p){final path=p['photoPath'] as String?;final has=path!=null&&File(path).existsSync();return Card(child:ListTile(leading:CircleAvatar(backgroundImage:has?FileImage(File(path!)):null,child:has?null:const Icon(Icons.person)),title:Text('${p['firstName']} ${p['lastName']}'),subtitle:Text('${p['email']}\\n${(p['preferredGround'] as String?)??'Ground not specified'}'),isThreeLine:true));})
+ ]));
 }
-
-
 class RegistrationPage extends StatefulWidget { const RegistrationPage({super.key}); @override State<RegistrationPage> createState()=>_RegistrationPageState(); }
 class _RegistrationPageState extends State<RegistrationPage> {
  final first=TextEditingController(),last=TextEditingController(),email=TextEditingController(),phone=TextEditingController(),ground=TextEditingController();
@@ -275,15 +267,42 @@ class _EventsPageState extends State<EventsPage> {
     TimeOfDay time = const TimeOfDay(hour:9,minute:0);
     final ok = await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setD)=>AlertDialog(
       title: const Text('Create cricket event'),
-      content: SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      content: SingleChildScrollView(keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, child:Column(mainAxisSize:MainAxisSize.min,children:[
         TextField(controller:title,decoration:const InputDecoration(labelText:'Event name')),
         TextField(controller:ground,decoration:const InputDecoration(labelText:'Ground / location')),
         const SizedBox(height:8),
         TextField(controller:team1,decoration:const InputDecoration(labelText:'Team 1 name')),
         TextField(controller:team2,decoration:const InputDecoration(labelText:'Team 2 name')),
         const SizedBox(height:12),
-        ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.calendar_month),title:const Text('Event date'),subtitle:Text('${date.month.toString().padLeft(2,'0')}/${date.day.toString().padLeft(2,'0')}/${date.year}'),onTap:()async{final d=await showDatePicker(context:ctx,initialDate:date,firstDate:DateTime.now().subtract(const Duration(days:365)),lastDate:DateTime.now().add(const Duration(days:730)));if(d!=null)setD(()=>date=d);}),
-        ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.schedule),title:const Text('Start time'),subtitle:Text(time.format(ctx)),onTap:()async{final t=await showTimePicker(context:ctx,initialTime:time);if(t!=null)setD(()=>time=t);}),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.schedule),
+          title: const Text('Start time'),
+          subtitle: Text(time.format(ctx)),
+          trailing: const Icon(Icons.edit_outlined),
+          onTap: () async {
+            FocusScope.of(ctx).unfocus();
+            final t = await showTimePicker(context: ctx, initialTime: time);
+            if (t != null) setD(() => time = t);
+          },
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.calendar_month),
+          title: const Text('Event date'),
+          subtitle: Text('${date.month.toString().padLeft(2,'0')}/${date.day.toString().padLeft(2,'0')}/${date.year}'),
+          trailing: const Icon(Icons.edit_outlined),
+          onTap: () async {
+            FocusScope.of(ctx).unfocus();
+            final d = await showDatePicker(
+              context: ctx,
+              initialDate: date,
+              firstDate: DateTime.now().subtract(const Duration(days:365)),
+              lastDate: DateTime.now().add(const Duration(days:730)),
+            );
+            if (d != null) setD(() => date = d);
+          },
+        ),
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Create'))],
     )));
@@ -307,7 +326,7 @@ class _EventsPageState extends State<EventsPage> {
       body: loading ? const Center(child:CircularProgressIndicator()) : ListView(padding:const EdgeInsets.all(14),children:[
         Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
           Text('Cricket events',style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w800)),
-          FilledButton.icon(onPressed:createEvent,icon:const Icon(Icons.add),label:const Text('Create event'))
+          Wrap(spacing:4,children:[IconButton(tooltip:'Refresh registered players and events',onPressed:refresh,icon:const Icon(Icons.refresh)),FilledButton.icon(onPressed:createEvent,icon:const Icon(Icons.add),label:const Text('Create event'))])
         ]),
         const SizedBox(height:8),
         if(playerRows.isEmpty) const Card(child:Padding(padding:EdgeInsets.all(14),child:Text('Register players first. Then create an event and record their availability votes.'))),
@@ -328,13 +347,33 @@ class EventCard extends StatefulWidget {
 class _EventCardState extends State<EventCard> {
   List<Map<String,Object?>> voteRows=[];
   List<Map<String,Object?>> teamRows=[];
+  List<Map<String,Object?>> playerRows=[];
+  bool playersLoading=true;
   String team1='Team 1',team2='Team 2';
   int get eventId=>widget.event['id'] as int;
-  @override void initState(){super.initState();team1=(widget.event['team1Name'] as String?)??'Team 1';team2=(widget.event['team2Name'] as String?)??'Team 2';load();}
+  @override void initState(){
+    super.initState();
+    team1=(widget.event['team1Name'] as String?)??'Team 1';
+    team2=(widget.event['team2Name'] as String?)??'Team 2';
+    load();
+  }
+  @override void didUpdateWidget(covariant EventCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.players != widget.players) {
+      setState(() { playerRows = widget.players; });
+      load();
+    }
+  }
   Future<void> load() async {
+    final profiles = await LocalStore.profiles();
     final v=await LocalStore.votes(eventId);
     final t=await LocalStore.teamMembers(eventId);
-    if(mounted) setState(() { voteRows=v; teamRows=t; });
+    if(mounted) setState(() {
+      playerRows=profiles;
+      voteRows=v;
+      teamRows=t;
+      playersLoading=false;
+    });
   }
   String playerName(Map<String,Object?> p)=>'${p['firstName']} ${p['lastName']}';
   String voteFor(int id) {
@@ -344,6 +383,40 @@ class _EventCardState extends State<EventCard> {
     return 'Pending';
   }
   Future<void> vote(int profileId,String value)async{await LocalStore.setVote(eventId,profileId,value);await load();}
+  Future<void> addManualPlayer() async {
+    final first=TextEditingController();
+    final last=TextEditingController();
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Add player manually'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:first,autofocus:true,decoration:const InputDecoration(labelText:'First name')),
+        TextField(controller:last,decoration:const InputDecoration(labelText:'Last name')),
+      ]),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Add player'))
+      ],
+    ));
+    if(ok==true && first.text.trim().isNotEmpty && last.text.trim().isNotEmpty) {
+      final stamp=DateTime.now().microsecondsSinceEpoch;
+      try {
+        final id=await LocalStore.addProfile({
+          'firstName':first.text.trim(),'lastName':last.text.trim(),
+          'email':'manual_$stamp@local.invalid','phone':null,'photoPath':null,
+          'preferredGround':widget.event['ground'],'created':DateTime.now().toIso8601String()
+        });
+        await LocalStore.setVote(eventId,id,'YES');
+        await widget.onChanged();
+        await load();
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content:Text('Player added and marked YES for this event.')));
+      } catch(e) {
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content:Text('Could not add player: $e')));
+      }
+    }
+    first.dispose();last.dispose();
+  }
   Future<void> shareInvitation() async {
     final title=widget.event['title'] as String;
     final ground=widget.event['ground'] as String;
@@ -377,9 +450,9 @@ class _EventCardState extends State<EventCard> {
   @override Widget build(BuildContext context){
     final yes=voteRows.where((v)=>v['vote']=='YES').length;
     final no=voteRows.where((v)=>v['vote']=='NO').length;
-    final pending=widget.players.length-yes-no;
+    final pending=playerRows.length-yes-no;
     final selectedIds=teamRows.map((m)=>m['profileId'] as int).toSet();
-    final yesPlayers=widget.players.where((p)=>voteFor(p['id'] as int)=='YES').toList();
+    final yesPlayers=playerRows.where((p)=>voteFor(p['id'] as int)=='YES').toList();
     final available=yesPlayers.where((p)=>!selectedIds.contains(p['id'] as int)).toList();
     final team1Players=teamRows.where((m)=>m['teamNo']==1).toList();
     final team2Players=teamRows.where((m)=>m['teamNo']==2).toList();
@@ -397,9 +470,14 @@ class _EventCardState extends State<EventCard> {
       const SizedBox(height:8),
       Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[Text('YES $yes',style:const TextStyle(color:Colors.green,fontWeight:FontWeight.bold)),Text('NO $no',style:const TextStyle(color:Colors.red,fontWeight:FontWeight.bold)),Text('Pending $pending')]),
       const Divider(),
-      Text('Player availability votes',style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),
-      if(widget.players.isEmpty) const Text('No registered players yet.'),
-      ...widget.players.map((p){final v=voteFor(p['id'] as int);return ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:avatar(p),title:Text(playerName(p)),subtitle:Text(v),trailing:Wrap(spacing:2,children:[IconButton(tooltip:'Vote YES',visualDensity:VisualDensity.compact,onPressed:()=>vote(p['id'] as int,'YES'),icon:Icon(Icons.check_circle,color:v=='YES'?Colors.green:Colors.grey)),IconButton(tooltip:'Vote NO',visualDensity:VisualDensity.compact,onPressed:()=>vote(p['id'] as int,'NO'),icon:Icon(Icons.cancel,color:v=='NO'?Colors.red:Colors.grey))]));}),
+      Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+        Expanded(child:Text('Player availability votes (${playerRows.length})',style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold))),
+        IconButton(tooltip:'Refresh registered players',onPressed:() async { await widget.onChanged(); await load(); },icon:const Icon(Icons.refresh)),
+        IconButton(tooltip:'Add player manually',onPressed:addManualPlayer,icon:const Icon(Icons.person_add_alt_1))
+      ]),
+      if(playersLoading) const Padding(padding:EdgeInsets.all(8),child:Center(child:CircularProgressIndicator())),
+      if(!playersLoading && playerRows.isEmpty) const Text('No registered players found on this device. Register a player or add one manually.'),
+      ...playerRows.map((p){final v=voteFor(p['id'] as int);return ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:avatar(p),title:Text(playerName(p)),subtitle:Text(v),trailing:Wrap(spacing:2,children:[IconButton(tooltip:'Vote YES',visualDensity:VisualDensity.compact,onPressed:()=>vote(p['id'] as int,'YES'),icon:Icon(Icons.check_circle,color:v=='YES'?Colors.green:Colors.grey)),IconButton(tooltip:'Vote NO',visualDensity:VisualDensity.compact,onPressed:()=>vote(p['id'] as int,'NO'),icon:Icon(Icons.cancel,color:v=='NO'?Colors.red:Colors.grey))]));}),
       const Divider(),
       Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('Team selection',style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),TextButton(onPressed:editNames,child:const Text('Edit team names'))]),
       Text('Drag YES voters into either team. Assigned players disappear from the available list.'),
@@ -582,13 +660,13 @@ class _MatchPageState extends State<MatchPage>{
  Widget scoreButton(String t,VoidCallback f)=>FilledButton(onPressed:f,style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(vertical:16)),child:Text(t,style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold)));
 
  @override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.all(14),children:[
-  Text('Match setup',style:Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
+  Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('Umpire / live scoring',style:Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),IconButton(tooltip:'Reload events',onPressed:loadMatchEvents,icon:const Icon(Icons.refresh))]),
   if(matchEvents.isNotEmpty) DropdownButtonFormField<int>(
     initialValue:selectedEventId,
     decoration:const InputDecoration(labelText:'Select event (optional)',prefixIcon:Icon(Icons.event)),
     items:matchEvents.map((e)=>DropdownMenuItem<int>(value:e['id'] as int,child:Text('${e['title']} • ${e['eventDate']}'))).toList(),
     onChanged:(v){if(v!=null)loadEventSetup(v);}
-  ) else const Card(child:Padding(padding:EdgeInsets.all(10),child:Text('Create an event and allocate players to Team 1 and Team 2 to load its teams here.'))),
+  ) else const Card(child:Padding(padding:EdgeInsets.all(10),child:Text('No event found. Create an event in the Events tab, enter both team names, mark registered players YES and assign them to the two teams. Then tap refresh here.'))),
   if(selectedEventId!=null)...[
     const SizedBox(height:8),
     Text('Match teams',style:Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),
