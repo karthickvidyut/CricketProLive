@@ -29,7 +29,37 @@ jobs:
           channel: stable
 
       - name: Generate Android platform
-        run: flutter create --platforms=android .
+        run: flutter create --platforms=android,ios .
+
+      - name: Configure camera and microphone permissions
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          if manifest.exists():
+              content = manifest.read_text()
+              permissions = [
+                  '    <uses-permission android:name="android.permission.CAMERA" />',
+                  '    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
+              ]
+              for permission in permissions:
+                  if permission not in content:
+                      content = content.replace('<application', permission + chr(10) + '    <application', 1)
+              manifest.write_text(content)
+          info = Path('ios/Runner/Info.plist')
+          if info.exists():
+              content = info.read_text()
+              entries = [
+                  ('NSCameraUsageDescription', 'Record cricket replay clips.'),
+                  ('NSMicrophoneUsageDescription', 'Record audio with cricket replay clips.'),
+              ]
+              for key, value in entries:
+                  if f'<key>{key}</key>' not in content:
+                      entry = f'    <key>{key}</key>' + chr(10) + f'    <string>{value}</string>'
+                      content = content.replace('</dict>', entry + chr(10) + '</dict>', 1)
+              info.write_text(content)
+          PY
 
       - name: Get dependencies
         run: flutter pub get
