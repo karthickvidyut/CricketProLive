@@ -225,6 +225,7 @@ class LocalStore {
   }
   static Future<List<Map<String,Object?>>> profiles() async => (await db).query('profiles',orderBy:'id DESC');
   static Future<int> addProfile(Map<String,Object?> data) async => (await db).insert('profiles',data,conflictAlgorithm:ConflictAlgorithm.abort);
+  static Future<void> updateProfile(int id, Map<String,Object?> data) async => (await db).update('profiles',data,where:'id=?',whereArgs:[id]);
   static Future<List<Map<String,Object?>>> teams() async => (await db).query('teams', orderBy:'id DESC');
   static Future<int> addTeam(String name) async => (await db).insert('teams', {'name':name});
   static Future<void> renameTeam(int id,String name) async => (await db).update('teams', {'name':name}, where:'id=?', whereArgs:[id]);
@@ -377,17 +378,58 @@ Future<String?> askText(BuildContext c,String title,[String initial='']) async {
 }
 class TeamsPage extends StatefulWidget { const TeamsPage({super.key}); @override State<TeamsPage> createState()=>_TeamsPageState(); }
 class _TeamsPageState extends State<TeamsPage> {
- List<Map<String,Object?>> players=[];
+ List<Map<String,Object?>> events=[];
+ List<Map<String,Object?>> profiles=[];
+ final Map<int,List<Map<String,Object?>>> members={};
+ bool loading=true;
  @override void initState(){super.initState();load();}
- Future<void> load() async {final rows=await LocalStore.profiles();if(mounted)setState(()=>players=rows);}
- @override Widget build(BuildContext c)=>RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
-  Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('Registered players',style:Theme.of(c).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w800)),IconButton(tooltip:'Refresh registered players',onPressed:load,icon:const Icon(Icons.refresh))]),
-  const Text('This page shows registered player profiles only. Add or edit players from Player registration.'),
-  const SizedBox(height:12),
-  if(players.isEmpty)const Card(child:Padding(padding:EdgeInsets.all(18),child:Text('No registered players yet. Open Player registration to add a player.'))),
-  ...players.map((p){final path=p['photoPath'] as String?;final has=path!=null&&File(path).existsSync();return Card(child:ListTile(leading:CircleAvatar(backgroundImage:has?FileImage(File(path)):null,child:has?null:const Icon(Icons.person)),title:Text('${p['firstName']} ${p['lastName']}'),subtitle:Text('${p['email']}\\n${(p['preferredGround'] as String?)??'Ground not specified'}'),isThreeLine:true));})
+ Future<void> load() async {
+  setState(()=>loading=true);
+  final e=await LocalStore.events();
+  final p=await LocalStore.profiles();
+  final Map<int,List<Map<String,Object?>>> m={};
+  for(final event in e){final id=event['id'] as int; m[id]=await LocalStore.teamMembers(id);}
+  if(mounted)setState(() { events=e; profiles=p; members..clear()..addAll(m); loading=false; });
+ }
+ Widget _playerTile(Map<String,Object?> player){
+  final path=player['photoPath'] as String?;
+  final has=path!=null&&path.isNotEmpty&&File(path).existsSync();
+  return ListTile(
+   dense:true,
+   leading:CircleAvatar(radius:20,backgroundColor:const Color(0xff173f63),backgroundImage:has?FileImage(File(path)):null,child:has?null:const Icon(Icons.person,color:Color(0xff64dfff))),
+   title:Text('${player['firstName']??''} ${player['lastName']??''}'.trim(),style:const TextStyle(fontWeight:FontWeight.w800)),
+   subtitle:Text((player['email']??'Registered player').toString(),maxLines:1,overflow:TextOverflow.ellipsis),
+  );
+ }
+ Widget _teamCard(String name,List<Map<String,Object?>> roster,Color accent){
+  return Container(
+   margin:const EdgeInsets.only(top:8),padding:const EdgeInsets.all(12),
+   decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xff10243d),Color(0xff0b1b30)]),borderRadius:BorderRadius.circular(19),border:Border.all(color:accent.withValues(alpha:.65))),
+   child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Row(children:[Container(width:38,height:38,decoration:BoxDecoration(shape:BoxShape.circle,color:accent.withValues(alpha:.16),border:Border.all(color:accent)),child:Icon(Icons.shield_outlined,color:accent)),const SizedBox(width:10),Expanded(child:Text(name,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w900))),Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:accent.withValues(alpha:.14),borderRadius:BorderRadius.circular(20)),child:Text('${roster.length} players',style:TextStyle(color:accent,fontSize:10,fontWeight:FontWeight.w900)))]),
+    const Divider(height:18),
+    if(roster.isEmpty)const Text('No players assigned to this team yet.',style:TextStyle(color:Color(0xff9eb4c9),fontSize:12)) else ...roster.map(_playerTile),
+   ]),
+  );
+ }
+ @override Widget build(BuildContext c)=>RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(15),children:[
+  Row(children:[Expanded(child:Text('Teams & squads',style:Theme.of(c).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w900))),IconButton(onPressed:load,icon:const Icon(Icons.refresh),tooltip:'Refresh teams')]),
+  const Text('Event team rosters and registered player profiles.',style:TextStyle(color:Color(0xffa8bdca))),
+  if(loading)const Padding(padding:EdgeInsets.all(25),child:Center(child:CircularProgressIndicator())),
+  if(!loading&&events.isEmpty)Container(margin:const EdgeInsets.only(top:12),padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:const Color(0xff10243d),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xff2d5678))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Icon(Icons.groups_2_outlined,color:Color(0xff59d7ff),size:30),const SizedBox(height:8),const Text('No event squads yet',style:TextStyle(fontWeight:FontWeight.w900,fontSize:16)),const Text('Create an event, collect YES votes and assign players to Team 1 and Team 2. The squads will appear here.') ])),
+  ...events.map((event){final id=event['id'] as int;final all=members[id]??[];final team1=all.where((m)=>m['teamNo']==1).toList();final team2=all.where((m)=>m['teamNo']==2).toList();
+   Map<String,Object?> profileFor(Map<String,Object?> m){final id=m['profileId'];return profiles.firstWhere((p)=>p['id']==id,orElse:()=>{'firstName':m['firstName'],'lastName':m['lastName'],'photoPath':m['photoPath']});}
+   return Container(margin:const EdgeInsets.only(top:14),padding:const EdgeInsets.all(13),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xff132b47),Color(0xff0b1a2d)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xff2d75a8))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text((event['title']??'Cricket event').toString(),style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
+    const SizedBox(height:3),Text('${event['ground']??'Ground'}  •  ${event['eventDate']??''}  •  ${event['eventTime']??''}',style:const TextStyle(color:Color(0xff9eb8cc),fontSize:11)),
+    _teamCard((event['team1Name']??'Team 1').toString(),team1.map(profileFor).toList(),const Color(0xff59d7ff)),
+    _teamCard((event['team2Name']??'Team 2').toString(),team2.map(profileFor).toList(),const Color(0xffa98aff)),
+   ]));
+  }),
+  if(profiles.isNotEmpty)...[const SizedBox(height:16),Text('Registered players (${profiles.length})',style:Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w900)),...profiles.map(_playerTile)]
  ]));
 }
+
 class RegistrationPage extends StatefulWidget { const RegistrationPage({super.key}); @override State<RegistrationPage> createState()=>_RegistrationPageState(); }
 class _RegistrationPageState extends State<RegistrationPage> {
  final first=TextEditingController(),last=TextEditingController(),email=TextEditingController(),phone=TextEditingController(),ground=TextEditingController();
@@ -395,39 +437,34 @@ class _RegistrationPageState extends State<RegistrationPage> {
  @override void initState(){super.initState();load();}
  @override void dispose(){first.dispose();last.dispose();email.dispose();phone.dispose();ground.dispose();super.dispose();}
  Future<void> load()async{rows=await LocalStore.profiles();if(mounted)setState((){});}
- Future<void> choosePhoto()async{
-  final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:82,maxWidth:1200);
-  if(x!=null){
-   final dir=await getApplicationDocumentsDirectory();
-   final saved=p.join(dir.path,'player_${DateTime.now().millisecondsSinceEpoch}${p.extension(x.path)}');
-   await File(x.path).copy(saved);
-   if(mounted)setState(()=>photo=saved);
-  }
- }
+ Future<String?> _pickPhoto()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:82,maxWidth:1200);if(x==null)return null;final dir=await getApplicationDocumentsDirectory();final saved=p.join(dir.path,'player_${DateTime.now().millisecondsSinceEpoch}${p.extension(x.path)}');await File(x.path).copy(saved);return saved;}
+ Future<void> choosePhoto()async{final saved=await _pickPhoto();if(saved!=null&&mounted)setState(()=>photo=saved);}
  Future<void> register()async{
   if(first.text.trim().isEmpty||last.text.trim().isEmpty||!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.text.trim())){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('First name, last name and valid email are required.')));return;}
-  try{await LocalStore.addProfile({'firstName':first.text.trim(),'lastName':last.text.trim(),'email':email.text.trim().toLowerCase(),'phone':phone.text.trim().isEmpty?null:phone.text.trim(),'photoPath':photo,'preferredGround':ground.text.trim().isEmpty?null:ground.text.trim(),'created':DateTime.now().toIso8601String()});
-   first.clear();last.clear();email.clear();phone.clear();ground.clear();setState(()=>photo=null);await load();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Player profile saved locally. Email verification will be enabled with API integration.')));
-  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('This email is already registered on this device.')));}
+  try{await LocalStore.addProfile({'firstName':first.text.trim(),'lastName':last.text.trim(),'email':email.text.trim().toLowerCase(),'phone':phone.text.trim().isEmpty?null:phone.text.trim(),'photoPath':photo,'preferredGround':ground.text.trim().isEmpty?null:ground.text.trim(),'created':DateTime.now().toIso8601String()});first.clear();last.clear();email.clear();phone.clear();ground.clear();setState(()=>photo=null);await load();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Player profile saved locally.')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('This email is already registered on this device.')));}
  }
- @override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.all(16),children:[
-  Text('Player registration',style:Theme.of(c).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w800)),
-  const SizedBox(height:8),const Text('Required: first name, last name and email. Phone and player photo are optional.'),
-  Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
-   GestureDetector(onTap:choosePhoto,child:CircleAvatar(radius:42,backgroundImage:photo!=null?FileImage(File(photo!)):null,child:photo==null?const Icon(Icons.add_a_photo,size:28):null)),
-   const SizedBox(height:6),TextButton.icon(onPressed:choosePhoto,icon:const Icon(Icons.photo_library_outlined),label:const Text('Add optional player photo')),
-   TextField(controller:first,decoration:const InputDecoration(labelText:'First name *')),
-   TextField(controller:last,decoration:const InputDecoration(labelText:'Last name *')),
-   TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Email *')),
-   TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Phone (optional)')),
-   TextField(controller:ground,decoration:const InputDecoration(labelText:'Preferred ground (optional)')),
-   const SizedBox(height:14),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:register,icon:const Icon(Icons.person_add),label:const Text('Save player profile')))
-  ]))),
-  const SizedBox(height:12),Text('Registered players on this device (${rows.length})',style:Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),
-  ...rows.map((r)=>Card(child:ListTile(leading:(r['photoPath'] as String?)!=null&&File(r['photoPath'] as String).existsSync()?CircleAvatar(backgroundImage:FileImage(File(r['photoPath'] as String))):const CircleAvatar(child:Icon(Icons.person)),title:Text('${r['firstName']} ${r['lastName']}'),subtitle:Text('${r['email']}\n${r['phone']??'No phone'}'),isThreeLine:true)))
+ Future<void> editProfile(Map<String,Object?> row)async{
+  final f=TextEditingController(text:(row['firstName']??'').toString()),l=TextEditingController(text:(row['lastName']??'').toString()),e=TextEditingController(text:(row['email']??'').toString()),ph=TextEditingController(text:(row['phone']??'').toString()),g=TextEditingController(text:(row['preferredGround']??'').toString());
+  String? path=row['photoPath'] as String?;
+  final result=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(title:const Text('Update player profile'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[GestureDetector(onTap:()async{final x=await _pickPhoto();if(x!=null)refresh(()=>path=x);},child:CircleAvatar(radius:35,backgroundImage:path!=null&&File(path).existsSync()?FileImage(File(path)):null,child:path==null?const Icon(Icons.add_a_photo):null)),const SizedBox(height:12),TextField(controller:f,decoration:const InputDecoration(labelText:'First name *')),TextField(controller:l,decoration:const InputDecoration(labelText:'Last name *')),TextField(controller:e,decoration:const InputDecoration(labelText:'Email *')),TextField(controller:ph,decoration:const InputDecoration(labelText:'Phone (optional)')),TextField(controller:g,decoration:const InputDecoration(labelText:'Preferred ground (optional)'))])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save changes'))]));
+  if(result==true){if(f.text.trim().isEmpty||l.text.trim().isEmpty||!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e.text.trim())){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a valid name and email.')));}else{try{await LocalStore.updateProfile(row['id'] as int,{'firstName':f.text.trim(),'lastName':l.text.trim(),'email':e.text.trim().toLowerCase(),'phone':ph.text.trim().isEmpty?null:ph.text.trim(),'preferredGround':g.text.trim().isEmpty?null:g.text.trim(),'photoPath':path});await load();}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Could not update profile. Check whether the email is already used.')));}}}
+  f.dispose();l.dispose();e.dispose();ph.dispose();g.dispose();
+ }
+ Widget _field(TextEditingController ctl,String label,{TextInputType? type})=>Padding(padding:const EdgeInsets.only(bottom:9),child:TextField(controller:ctl,keyboardType:type,decoration:InputDecoration(labelText:label,isDense:true,prefixIcon:Icon(label.startsWith('Email')?Icons.alternate_email:label.startsWith('Phone')?Icons.phone_outlined:label.startsWith('Preferred')?Icons.place_outlined:Icons.person_outline,size:19))));
+ @override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.all(15),children:[
+  Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xff12365a),Color(0xff0b1c32)],begin:Alignment.topLeft,end:Alignment.bottomRight),borderRadius:BorderRadius.circular(23),border:Border.all(color:const Color(0xff328ac5))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Row(children:[Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xff36cfff).withValues(alpha:.14),border:Border.all(color:const Color(0xff36cfff))),child:const Icon(Icons.person_add_alt_1,color:Color(0xff59d7ff))),const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('PLAYER PROFILE',style:TextStyle(color:Color(0xff59d7ff),fontSize:10,fontWeight:FontWeight.w900,letterSpacing:1.2)),Text('Player registration',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900))]))]),
+   const SizedBox(height:6),const Text('First name, last name and email are required. Phone and photo are optional.',style:TextStyle(color:Color(0xffa9bfd0),fontSize:11)),
+   const SizedBox(height:15),Center(child:GestureDetector(onTap:choosePhoto,child:Container(width:86,height:86,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xff175b91),Color(0xff103454)]),border:Border.all(color:const Color(0xff59d7ff),width:1.7),boxShadow:[BoxShadow(color:const Color(0xff168fe8).withValues(alpha:.18),blurRadius:14)]),child:photo!=null&&File(photo!).existsSync()?ClipOval(child:Image.file(File(photo!),fit:BoxFit.cover)):const Icon(Icons.add_a_photo_outlined,color:Color(0xff8ce8ff),size:31)))),
+   Center(child:TextButton.icon(onPressed:choosePhoto,icon:const Icon(Icons.photo_library_outlined,size:17),label:const Text('Add player photo'))),
+   _field(first,'First name *'),_field(last,'Last name *'),_field(email,'Email *',type:TextInputType.emailAddress),_field(phone,'Phone (optional)',type:TextInputType.phone),_field(ground,'Preferred ground (optional)'),
+   const SizedBox(height:3),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:register,icon:const Icon(Icons.person_add_alt_1),label:const Text('Save player profile')))
+  ])),
+  const SizedBox(height:17),Row(children:[Expanded(child:Text('Registered players',style:Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900))),Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:const Color(0xff143b5d),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xff328ac5))),child:Text('${rows.length}',style:const TextStyle(color:Color(0xff59d7ff),fontWeight:FontWeight.w900)))]),
+  if(rows.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('No player profiles registered on this device yet.')),
+  ...rows.map((r){final path=r['photoPath'] as String?;final has=path!=null&&path.isNotEmpty&&File(path).existsSync();return Container(margin:const EdgeInsets.only(top:8),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xff122943),Color(0xff0c1d31)]),borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xff2c5878))),child:ListTile(leading:CircleAvatar(radius:23,backgroundColor:const Color(0xff174c73),backgroundImage:has?FileImage(File(path)):null,child:has?null:const Icon(Icons.person,color:Color(0xff6edfff))),title:Text('${r['firstName']} ${r['lastName']}',style:const TextStyle(fontWeight:FontWeight.w900)),subtitle:Text('${r['email']}\n${r['phone']??'No phone'}',style:const TextStyle(fontSize:11,color:Color(0xffa8bdca))),isThreeLine:true,trailing:IconButton(tooltip:'Update profile',onPressed:()=>editProfile(r),icon:const Icon(Icons.edit_outlined,color:Color(0xff59d7ff)))));})
  ]);
 }
-
 
 class EventsPage extends StatefulWidget {
   const EventsPage({super.key});
@@ -1209,7 +1246,7 @@ class _MatchPageState extends State<MatchPage>{
  }
  Future<void> record()async{try{final cams=await availableCameras();if(!mounted)return;if(cams.isEmpty)throw Exception('No camera found');final path=await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>RecordPage(camera:cams.first)));if(!mounted)return;if(path!=null)setState(()=>videoPath=path);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Camera unavailable: $e')));}}
  void replay() {if(videoPath==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Record a replay clip first.')));return;}Navigator.push(context,MaterialPageRoute(builder:(_)=>VideoPage(path:videoPath!)));}
- Widget _roundScoreControl(String value,String caption,VoidCallback onTap,{Color accent=const Color(0xff91a5b7),double diameter=58}) {
+ Widget _roundScoreControl(String value,String caption,VoidCallback onTap,{Color accent=const Color(0xff91a5b7),double diameter=54}) {
   return Semantics(
     button:true,
     label:'$value $caption',
@@ -1260,7 +1297,8 @@ class _MatchPageState extends State<MatchPage>{
  }
 
  @override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.all(14),children:[
-  Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('Umpire / live scoring',style:Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),IconButton(tooltip:'Reload events',onPressed:loadMatchEvents,icon:const Icon(Icons.refresh))]),
+  Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xff12365a),Color(0xff0b1c32)]),borderRadius:BorderRadius.circular(19),border:Border.all(color:const Color(0xff2688c7))),child:Row(children:[Container(width:40,height:40,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xff1b5c8c),border:Border.all(color:const Color(0xff59d7ff))),child:const Icon(Icons.sports_cricket,color:Color(0xff8ce8ff))),const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('CRICKETPRO LIVE',style:TextStyle(color:Color(0xff59d7ff),fontSize:9,fontWeight:FontWeight.w900,letterSpacing:1.3)),Text('Umpire scoring console',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))])),Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:const Color(0xff4b1428),borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0xffff6681))),child:const Row(children:[Icon(Icons.circle,color:Color(0xffff6681),size:7),SizedBox(width:5),Text('LIVE',style:TextStyle(color:Color(0xffffa0b0),fontSize:9,fontWeight:FontWeight.w900)))])),IconButton(tooltip:'Reload events',onPressed:loadMatchEvents,icon:const Icon(Icons.refresh))])),
+  const SizedBox(height:10),
   if(matchEvents.isNotEmpty) DropdownButtonFormField<int>(
     initialValue:selectedEventId,
     decoration:const InputDecoration(labelText:'Select event (optional)',prefixIcon:Icon(Icons.event)),
@@ -1366,12 +1404,12 @@ class _MatchPageState extends State<MatchPage>{
   ]),
   const SizedBox(height:9),
   Wrap(alignment:WrapAlignment.spaceBetween,spacing:7,runSpacing:9,children:[
-   _roundScoreControl('0','DOT',()=>add('0','run',0,0,1,0),accent:const Color(0xff91a5b7),diameter:52),
-   _roundScoreControl('1','RUN',()=>add('1','run',1,0,1,0),accent:const Color(0xff91a5b7),diameter:52),
-   _roundScoreControl('2','RUNS',()=>add('2','run',2,0,1,0),accent:const Color(0xff91a5b7),diameter:52),
-   _roundScoreControl('3','RUNS',()=>add('3','run',3,0,1,0),accent:const Color(0xff91a5b7),diameter:52),
-   _roundScoreControl('4','FOUR',()=>add('4','run',4,0,1,0),accent:const Color(0xff19e69a),diameter:52),
-   _roundScoreControl('6','SIX',()=>add('6','run',6,0,1,0),accent:const Color(0xffb52cff),diameter:52),
+   _roundScoreControl('0','DOT',()=>add('0','run',0,0,1,0),accent:const Color(0xff91a5b7),diameter:48),
+   _roundScoreControl('1','RUN',()=>add('1','run',1,0,1,0),accent:const Color(0xff91a5b7),diameter:48),
+   _roundScoreControl('2','RUNS',()=>add('2','run',2,0,1,0),accent:const Color(0xff91a5b7),diameter:48),
+   _roundScoreControl('3','RUNS',()=>add('3','run',3,0,1,0),accent:const Color(0xff91a5b7),diameter:48),
+   _roundScoreControl('4','FOUR',()=>add('4','run',4,0,1,0),accent:const Color(0xff19e69a),diameter:48),
+   _roundScoreControl('6','SIX',()=>add('6','run',6,0,1,0),accent:const Color(0xffb52cff),diameter:48),
   ]),
   const SizedBox(height:13),
   Text('EXTRAS & WICKET',style:Theme.of(c).textTheme.titleSmall?.copyWith(fontWeight:FontWeight.w900,letterSpacing:1.0)),
@@ -1692,12 +1730,12 @@ class MatchSummaryPage extends StatelessWidget {
      }),
     ]))),
     const SizedBox(height:12),
-    Text('Bowling breakdown',style:Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900)),
-    ...actualBowlers.map((name){final f=_bowl(name);return Card(child:ListTile(
-     leading:const CircleAvatar(child:Icon(Icons.sports)),
-     title:Text(name,style:const TextStyle(fontWeight:FontWeight.w800)),
-     subtitle:Text('Dots ${f['dots']} • 1s ${f['1s']} • 2s ${f['2s']} • 3s ${f['3s']} • 4s ${f['4s']} • 6s ${f['6s']} • Wides ${f['wides']} • No-balls ${f['noBalls']}'),
-    ));}),
+    Text('Bowler performance',style:Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900)),
+    ...actualBowlers.map((name){final f=_bowl(name);final b=f['balls']!;final econ=b==0?0.0:f['runs']!*6/b;return Container(margin:const EdgeInsets.only(top:8),padding:const EdgeInsets.all(13),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xff142e4b),Color(0xff0b1c31)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xff287bb4))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Row(children:[Container(width:39,height:39,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xff174e78),border:Border.all(color:const Color(0xff59d7ff))),child:const Icon(Icons.sports_baseball,color:Color(0xff8ce8ff))),const SizedBox(width:10),Expanded(child:Text(name,style:const TextStyle(fontWeight:FontWeight.w900,fontSize:14))),Text('${f['wickets']}/${f['runs']}',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:Color(0xff72e4ff)))]),
+     const SizedBox(height:11),Row(children:[_summaryMetric('OVERS','${b~/6}.${b%6}'),_summaryMetric('MAIDENS','—'),_summaryMetric('ECON',econ.toStringAsFixed(2)),_summaryMetric('DOTS','${f['dots']}')]),
+     const Divider(height:20),Wrap(spacing:6,runSpacing:6,children:[for(final item in ['1s ${f['1s']}','2s ${f['2s']}','3s ${f['3s']}','4s ${f['4s']}','6s ${f['6s']}','WD ${f['wides']}','NB ${f['noBalls']}'])Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:6),decoration:BoxDecoration(color:const Color(0xff1a3b5b),borderRadius:BorderRadius.circular(9),border:Border.all(color:const Color(0xff315e82))),child:Text(item,style:const TextStyle(color:Color(0xffc5e9fa),fontSize:10,fontWeight:FontWeight.w800)))])
+    ]));}),
     const SizedBox(height:12),
     Text('Fall of wickets',style:Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900)),
     Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
