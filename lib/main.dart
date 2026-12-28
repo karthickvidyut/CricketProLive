@@ -11,6 +11,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:video_player/video_player.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 
 Widget _defaultPlayerDp({double radius = 20}) {
@@ -38,8 +39,47 @@ Widget _defaultPlayerDp({double radius = 20}) {
   );
 }
 
+class CricketProCloud {
+  static bool initialized = false;
+  static String get projectUrl => const String.fromEnvironment('SUPABASE_URL');
+  static String get publishableKey => const String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  static bool get configured => projectUrl.startsWith('https://') && publishableKey.startsWith('sb_publishable_');
+  static SupabaseClient? get client => initialized ? Supabase.instance.client : null;
+
+  static Future<void> initialize() async {
+    if (!configured) return;
+    await Supabase.initialize(url: projectUrl, anonKey: publishableKey);
+    initialized = true;
+  }
+
+  static Future<void> syncProfile({
+    required String firstName,
+    required String lastName,
+    required String? phone,
+    required String? preferredGround,
+  }) async {
+    final client = CricketProCloud.client;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return;
+    await client.from('profiles').upsert({
+      'id': user.id,
+      'first_name': firstName,
+      'last_name': lastName,
+      'phone': phone,
+      'preferred_ground': preferredGround,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await CricketProCloud.initialize();
+  } catch (error) {
+    // Keep local scoring available if cloud initialization is unavailable.
+    debugPrint('CricketPro cloud initialization failed: $error');
+  }
   runApp(const CricketProApp());
 }
 
@@ -600,17 +640,111 @@ class _TeamsPageState extends State<TeamsPage> {
 
 class RegistrationPage extends StatefulWidget { const RegistrationPage({super.key}); @override State<RegistrationPage> createState()=>_RegistrationPageState(); }
 class _RegistrationPageState extends State<RegistrationPage> {
- final first=TextEditingController(),last=TextEditingController(),email=TextEditingController(),phone=TextEditingController(),ground=TextEditingController();
+ final first=TextEditingController(),last=TextEditingController(),email=TextEditingController(),password=TextEditingController(),phone=TextEditingController(),ground=TextEditingController();
  String? photo; List<Map<String,Object?>> rows=[];
  @override void initState(){super.initState();load();}
- @override void dispose(){first.dispose();last.dispose();email.dispose();phone.dispose();ground.dispose();super.dispose();}
+ @override void dispose(){first.dispose();last.dispose();email.dispose();password.dispose();phone.dispose();ground.dispose();super.dispose();}
  Future<void> load()async{rows=await LocalStore.profiles();if(mounted)setState((){});}
  Future<String?> _pickPhoto()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:82,maxWidth:1200);if(x==null)return null;final dir=await getApplicationDocumentsDirectory();final saved=p.join(dir.path,'player_${DateTime.now().millisecondsSinceEpoch}${p.extension(x.path)}');await File(x.path).copy(saved);return saved;}
  Future<void> choosePhoto()async{final saved=await _pickPhoto();if(saved!=null&&mounted)setState(()=>photo=saved);}
- Future<void> register()async{
-  if(first.text.trim().isEmpty||last.text.trim().isEmpty||!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.text.trim())){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('First name, last name and valid email are required.')));return;}
-  try{await LocalStore.addProfile({'firstName':first.text.trim(),'lastName':last.text.trim(),'email':email.text.trim().toLowerCase(),'phone':phone.text.trim().isEmpty?null:phone.text.trim(),'photoPath':photo,'preferredGround':ground.text.trim().isEmpty?null:ground.text.trim(),'created':DateTime.now().toIso8601String()});first.clear();last.clear();email.clear();phone.clear();ground.clear();setState(()=>photo=null);await load();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Player profile saved locally.')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('This email is already registered on this device.')));}
+ Future<void> register() async {
+  final firstName = first.text.trim();
+  final lastName = last.text.trim();
+  final emailAddress = email.text.trim().toLowerCase();
+  final cloud = CricketProCloud.client;
+  if (firstName.isEmpty || lastName.isEmpty ||
+      !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(emailAddress)) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('First name, last name and valid email are required.')));
+    return;
+  }
+  if (CricketProCloud.configured && password.text.length < 8) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('For cloud registration, enter a password with at least 8 characters.')));
+    return;
+  }
+  try {
+    if (cloud != null) {
+      final response = await cloud.auth.signUp(
+        email: emailAddress,
+        password: password.text,
+        data: {'first_name': firstName, 'last_name': lastName},
+      );
+      if (response.session != null) {
+        await CricketProCloud.syncProfile(
+          firstName: firstName,
+          lastName: lastName,
+          phone: phone.text.trim().isEmpty ? null : phone.text.trim(),
+          preferredGround: ground.text.trim().isEmpty ? null : ground.text.trim(),
+        );
+      }
+    }
+    await LocalStore.addProfile({
+      'firstName': firstName,
+      'lastName': lastName,
+      'email': emailAddress,
+      'phone': phone.text.trim().isEmpty ? null : phone.text.trim(),
+      'photoPath': photo,
+      'preferredGround': ground.text.trim().isEmpty ? null : ground.text.trim(),
+      'created': DateTime.now().toIso8601String(),
+    });
+    first.clear(); last.clear(); email.clear(); password.clear();
+    phone.clear(); ground.clear();
+    setState(() => photo = null);
+    await load();
+    if (mounted) {
+      final message = cloud == null
+          ? 'Player profile saved on this phone. Add GitHub cloud settings to enable online accounts.'
+          : (cloud.auth.currentSession == null
+              ? 'Account created. Verify the email, then sign in to sync your profile.'
+              : 'Player profile saved locally and synced to Supabase.');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    }
+  } on AuthException catch (error) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Cloud account: ${error.message}')));
+  } catch (error) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Registration could not be completed: $error')));
+  }
  }
+
+ Future<void> signInAndSync() async {
+  final cloud = CricketProCloud.client;
+  if (cloud == null) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Cloud is not configured. Add the Supabase GitHub secrets first.')));
+    return;
+  }
+  final emailAddress = email.text.trim().toLowerCase();
+  if (emailAddress.isEmpty || password.text.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Enter the registered email and password.')));
+    return;
+  }
+  try {
+    await cloud.auth.signInWithPassword(email: emailAddress, password: password.text);
+    final local = await LocalStore.profiles();
+    final matches = local.where((row) =>
+      (row['email'] ?? '').toString().toLowerCase() == emailAddress).toList();
+    if (matches.isNotEmpty) {
+      final row = matches.first;
+      await CricketProCloud.syncProfile(
+        firstName: (row['firstName'] ?? '').toString(),
+        lastName: (row['lastName'] ?? '').toString(),
+        phone: row['phone']?.toString(),
+        preferredGround: row['preferredGround']?.toString(),
+      );
+    }
+    password.clear();
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Signed in. Player profile is synchronised with Supabase.')));
+  } on AuthException catch (error) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Sign-in failed: ${error.message}')));
+  }
+ }
+
  Future<void> editProfile(Map<String,Object?> row) async {
   final f = TextEditingController(text: (row['firstName'] ?? '').toString());
   final l = TextEditingController(text: (row['lastName'] ?? '').toString());
@@ -699,8 +833,8 @@ class _RegistrationPageState extends State<RegistrationPage> {
    const SizedBox(height:6),const Text('First name, last name and email are required. Phone and photo are optional.',style:TextStyle(color:Color(0xffa9bfd0),fontSize:11)),
    const SizedBox(height:15),Center(child:GestureDetector(onTap:choosePhoto,child:Container(width:86,height:86,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xff175b91),Color(0xff103454)]),border:Border.all(color:const Color(0xff59d7ff),width:1.7),boxShadow:[BoxShadow(color:const Color(0xff168fe8).withValues(alpha:.18),blurRadius:14)]),child:photo!=null&&File(photo!).existsSync()?ClipOval(child:Image.file(File(photo!),fit:BoxFit.cover)):_defaultPlayerDp(radius:43)))),
    Center(child:TextButton.icon(onPressed:choosePhoto,icon:const Icon(Icons.photo_library_outlined,size:17),label:const Text('Add player photo'))),
-   _field(first,'First name *'),_field(last,'Last name *'),_field(email,'Email *',type:TextInputType.emailAddress),_field(phone,'Phone (optional)',type:TextInputType.phone),_field(ground,'Preferred ground (optional)'),
-   const SizedBox(height:3),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:register,icon:const Icon(Icons.person_add_alt_1),label:const Text('Save player profile')))
+   _field(first,'First name *'),_field(last,'Last name *'),_field(email,'Email *',type:TextInputType.emailAddress),Padding(padding:const EdgeInsets.only(bottom:9),child:TextField(controller:password,obscureText:true,decoration:const InputDecoration(labelText:'Account password (cloud registration)',isDense:true,prefixIcon:Icon(Icons.lock_outline,size:19)))),_field(phone,'Phone (optional)',type:TextInputType.phone),_field(ground,'Preferred ground (optional)'),
+   const SizedBox(height:3),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:register,icon:const Icon(Icons.person_add_alt_1),label:Text(CricketProCloud.configured?'Create account & save profile':'Save player profile'))),if(CricketProCloud.configured)Padding(padding:const EdgeInsets.only(top:7),child:OutlinedButton.icon(onPressed:signInAndSync,icon:const Icon(Icons.login),label:const Text('Already registered? Sign in & sync')))
   ])),
   const SizedBox(height:17),Row(children:[Expanded(child:Text('Registered players',style:Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900))),Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:const Color(0xff143b5d),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xff328ac5))),child:Text('${rows.length}',style:const TextStyle(color:Color(0xff59d7ff),fontWeight:FontWeight.w900)))]),
   if(rows.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('No player profiles registered on this device yet.')),
