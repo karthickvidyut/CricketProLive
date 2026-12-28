@@ -340,11 +340,11 @@ class _DashboardPageState extends State<DashboardPage> {
     ] else const Text('Enter the cricket ground ZIP code to see current conditions and a seven-day forecast.')
    ]))),
    const SizedBox(height:12),Text('Quick access',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
-   Card(child:ListTile(onTap:()=>widget.onNavigate(1),leading:const Icon(Icons.groups,color:Color(0xff167cba)),title:const Text('Registered players'),subtitle:const Text('View registered player profiles'))),
-   Card(child:ListTile(onTap:()=>widget.onNavigate(2),leading:const Icon(Icons.person_add_alt_1,color:Color(0xff00a878)),title:const Text('Player registration'),subtitle:const Text('Register player profile, email and optional photo'))),
-   Card(child:ListTile(onTap:()=>widget.onNavigate(4),leading:const Icon(Icons.scoreboard,color:Color(0xff00a878)),title:const Text('Live scoring / Umpire'),subtitle:const Text('Open umpire scoring screen and match controls'))),
-   Card(child:ListTile(onTap:()=>widget.onNavigate(4),leading:const Icon(Icons.video_library,color:Color(0xff9b65cf)),title:const Text('Recording & DRS'),subtitle:const Text('Open match screen for recording, replay and DRS'))),
-   Card(child:ListTile(onTap:()=>widget.onNavigate(5),leading:const Icon(Icons.auto_awesome,color:Color(0xff00c98d)),title:const Text('AI Cricket Coach'),subtitle:const Text('Match insights, player form and smart commentary')))
+   _dashboardAction(context,icon:Icons.groups_rounded,color:const Color(0xff58b9ff),title:'Registered players',subtitle:'View player profiles and photos',onTap:()=>widget.onNavigate(1)),
+   _dashboardAction(context,icon:Icons.person_add_alt_1_rounded,color:const Color(0xff62e0bd),title:'Player registration',subtitle:'Register a player and add a profile photo',onTap:()=>widget.onNavigate(2)),
+   _dashboardAction(context,icon:Icons.scoreboard_rounded,color:const Color(0xff6d9dff),title:'Live scoring / Umpire',subtitle:'Open the live match scoring console',onTap:()=>widget.onNavigate(4)),
+   _dashboardAction(context,icon:Icons.video_library_rounded,color:const Color(0xffffb85c),title:'Recording & DRS',subtitle:'Record clips, review slow motion and DRS',onTap:()=>widget.onNavigate(4)),
+   _dashboardAction(context,icon:Icons.auto_awesome_rounded,color:const Color(0xffbd83ff),title:'AI Cricket Coach',subtitle:'Match insights, player form and commentary',onTap:()=>widget.onNavigate(5))
   ]);
  }
 }
@@ -1318,7 +1318,7 @@ class _MatchPageState extends State<MatchPage>{
      const SizedBox(width:10),
      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text(batCtl.text,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:16),maxLines:1,overflow:TextOverflow.ellipsis),
-      Text('BATTING  •  ${overText} OVERS',style:const TextStyle(color:Color(0xffa9bdd4),fontSize:9,fontWeight:FontWeight.w800,letterSpacing:.7)),
+      Text('BATTING  •  $overText OVERS',style:const TextStyle(color:Color(0xffa9bdd4),fontSize:9,fontWeight:FontWeight.w800,letterSpacing:.7)),
      ])),
      Text('$runs/$wickets',style:const TextStyle(color:Colors.white,fontSize:39,fontWeight:FontWeight.w900,letterSpacing:-1.4)),
     ]),
