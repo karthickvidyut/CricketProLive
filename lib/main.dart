@@ -69,16 +69,16 @@ class Delivery {
   final int bat, extra, legal, wicket;
   Delivery(this.label,this.kind,this.bat,this.extra,this.legal,this.wicket);
   String get commentary {
-    if(kind=='wide') return 'Wide delivery 鈥� 1 extra run. Re-bowl required.';
-    if(kind=='no-ball') return 'No-ball 鈥� 0 runs added under your scoring rule. Re-bowl required.';
+    if(kind=='wide') return 'Wide delivery — 1 extra run. Re-bowl required.';
+    if(kind=='no-ball') return 'No-ball — 0 runs added under your scoring rule. Re-bowl required.';
     if(kind=='wicket') return 'WICKET! The batter is dismissed.';
     if(kind=='bye') return '$extra bye ${extra==1?'run':'runs'} taken.';
     if(kind=='leg-bye') return '$extra leg-bye ${extra==1?'run':'runs'} added.';
     if(kind=='penalty') return '$extra penalty runs awarded.';
-    if(bat==0) return 'Dot ball 鈥� safely defended.';
+    if(bat==0) return 'Dot ball — safely defended.';
     if(bat==1) return 'Quick single taken.';
-    if(bat==2) return 'Good running 鈥� two runs.';
-    if(bat==3) return 'Excellent running 鈥� three runs.';
+    if(bat==2) return 'Good running — two runs.';
+    if(bat==3) return 'Excellent running — three runs.';
     if(bat==4) return 'FOUR! Beautiful boundary.';
     if(bat==6) return 'SIX! Hit over the boundary.';
     return '$bat runs scored.';
@@ -91,7 +91,7 @@ class HomePage extends StatefulWidget { const HomePage({super.key}); @override S
 class _HomePageState extends State<HomePage> {
   int tab=0;
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar: AppBar(title: const Text('馃弿 CricketPro Live'), actions:[IconButton(icon:const Icon(Icons.info_outline),onPressed:()=>showAboutDialog(context:context,applicationName:'CricketPro Live',children:[const Text('Offline cricket scorer with local video replay.')]))]),
+    appBar: AppBar(title: const Text('🏏 CricketPro Live'), actions:[IconButton(icon:const Icon(Icons.info_outline),onPressed:()=>showAboutDialog(context:context,applicationName:'CricketPro Live',children:[const Text('Offline cricket scorer with local video replay.')]))]),
     body: IndexedStack(index:tab,children:const [DashboardPage(),TeamsPage(),RegistrationPage(),MatchPage(),HistoryPage()]),
     bottomNavigationBar: NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [
       NavigationDestination(icon:Icon(Icons.dashboard_outlined),selectedIcon:Icon(Icons.dashboard),label:'Home'),
@@ -137,7 +137,7 @@ class _DashboardPageState extends State<DashboardPage> {
    Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xff063d35),Color(0xff087b5b),Color(0xff11a879)]),borderRadius:BorderRadius.circular(26)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     const Text('YOUR CRICKET HUB',style:TextStyle(color:Colors.white70,fontWeight:FontWeight.bold,letterSpacing:1.5)),
     const SizedBox(height:8),const Text('Game on.',style:TextStyle(color:Colors.white,fontSize:34,fontWeight:FontWeight.w900)),
-    const Text('Teams, players, scores and match moments 鈥� all in one place.',style:TextStyle(color:Colors.white70)),
+    const Text('Teams, players, scores and match moments — all in one place.',style:TextStyle(color:Colors.white70)),
     const SizedBox(height:18),Row(children:[const Icon(Icons.schedule,color:Colors.white70,size:17),const SizedBox(width:7),Expanded(child:Text(stamp,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w600)))])
    ])),
    const SizedBox(height:18),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('Ground weather',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),const Icon(Icons.cloud_outlined)]),
@@ -147,16 +147,16 @@ class _DashboardPageState extends State<DashboardPage> {
     if(weatherError!=null)Text(weatherError!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
     if(current!=null)...[
      const SizedBox(height:8),Text(ground,style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),
-     Row(children:[Text('${(current['temperature_2m'] as num).round()}掳F',style:Theme.of(context).textTheme.displaySmall?.copyWith(fontWeight:FontWeight.w900)),const SizedBox(width:12),Expanded(child:Text('Feels like ${(current['apparent_temperature'] as num).round()}掳F\nHumidity ${current['relative_humidity_2m']}%  鈥�  Wind ${current['wind_speed_10m']} mph'))]),
+     Row(children:[Text('${(current['temperature_2m'] as num).round()}°F',style:Theme.of(context).textTheme.displaySmall?.copyWith(fontWeight:FontWeight.w900)),const SizedBox(width:12),Expanded(child:Text('Feels like ${(current['apparent_temperature'] as num).round()}°F\nHumidity ${current['relative_humidity_2m']}%  •  Wind ${current['wind_speed_10m']} mph'))]),
      Text('Precipitation: ${current['precipitation']} mm',style:Theme.of(context).textTheme.bodySmall),
-     if(daily!=null)...[const SizedBox(height:10),const Text('7-day forecast',style:TextStyle(fontWeight:FontWeight.bold)),...List.generate((daily['time'] as List).length,(i)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Text('${(daily['time'] as List)[i]}',style:const TextStyle(fontSize:12)),title:Text('${(daily['temperature_2m_min'] as List)[i]}掳 鈥� ${(daily['temperature_2m_max'] as List)[i]}掳F'),trailing:Text('Rain ${(daily['precipitation_probability_max'] as List)[i]}%')))]
+     if(daily!=null)...[const SizedBox(height:10),const Text('7-day forecast',style:TextStyle(fontWeight:FontWeight.bold)),...List.generate((daily['time'] as List).length,(i)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Text('${(daily['time'] as List)[i]}',style:const TextStyle(fontSize:12)),title:Text('${(daily['temperature_2m_min'] as List)[i]}° – ${(daily['temperature_2m_max'] as List)[i]}°F'),trailing:Text('Rain ${(daily['precipitation_probability_max'] as List)[i]}%')))]
     ] else const Text('Enter the cricket ground ZIP code to see current conditions and a seven-day forecast.')
    ]))),
    const SizedBox(height:12),Text('Quick access',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
    const Card(child:ListTile(leading:Icon(Icons.groups,color:Color(0xff167cba)),title:Text('Manage teams'),subtitle:Text('Create teams and manage players'))),
    const Card(child:ListTile(leading:Icon(Icons.person_add_alt_1,color:Color(0xff00a878)),title:Text('Player registration'),subtitle:Text('Register player profile, email and optional photo'))),
    const Card(child:ListTile(leading:Icon(Icons.scoreboard,color:Color(0xff00a878)),title:Text('Live scoring'),subtitle:Text('Six-ball tracker, batsman stats and commentary'))),
-   const Card(child:ListTile(leading:Icon(Icons.video_library,color:Color(0xff9b65cf)),title:Text('Slow-motion replay'),subtitle:Text('Review clips at 0.25脳, 0.5脳, 0.75脳 and normal speed')))
+   const Card(child:ListTile(leading:Icon(Icons.video_library,color:Color(0xff9b65cf)),title:Text('Slow-motion replay'),subtitle:Text('Review clips at 0.25×, 0.5×, 0.75× and normal speed')))
   ]);
  }
 }
@@ -262,8 +262,6 @@ class _MatchPageState extends State<MatchPage>{
   if(mounted)setState(()=>{});
  }
  Widget overTracker(BuildContext c){
-  final currentOver=balls.where((d)=>d.legal==1).toList();
-  final remainder=currentOver.length%6;
   final overDeliveries=<Delivery>[];
   int seenLegal=0;
   for(final d in balls.reversed){overDeliveries.insert(0,d);if(d.legal==1){seenLegal++;if(seenLegal==6)break;}}
@@ -271,8 +269,8 @@ class _MatchPageState extends State<MatchPage>{
   return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('CURRENT OVER',style:Theme.of(c).textTheme.labelLarge?.copyWith(fontWeight:FontWeight.w800,letterSpacing:1)),Text('${6-legalCount} legal balls left',style:Theme.of(c).textTheme.labelMedium?.copyWith(color:Theme.of(c).colorScheme.primary,fontWeight:FontWeight.bold))]),
    const SizedBox(height:12),
-   Row(children:List.generate(6,(i){final d=i<overDeliveries.length?overDeliveries[i]:null;final label=d==null?'':d.kind=='wide'?'Wd':d.kind=='no-ball'?'Nb':d.wicket==1?'W':d.bat==0&&d.extra==0?'鈥�':'${d.bat+d.extra}';final color=d==null?Theme.of(c).colorScheme.outlineVariant:d.wicket==1?Colors.red:d.kind=='wide'||d.kind=='no-ball'?Colors.orange:Theme.of(c).colorScheme.primary;return Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:AspectRatio(aspectRatio:1,child:Container(decoration:BoxDecoration(shape:BoxShape.circle,color:d==null?Colors.transparent:color.withValues(alpha:.14),border:Border.all(color:color,width:1.5)),alignment:Alignment.center,child:Text(d==null?'${i+1}':label,style:TextStyle(fontWeight:FontWeight.w800,color:d==null?Theme.of(c).colorScheme.onSurfaceVariant:color,fontSize:13))))));})),
-   const SizedBox(height:7),Text('Legal balls: $legalCount / 6  鈥�  Wide and no-ball do not use a ball slot',style:Theme.of(c).textTheme.bodySmall?.copyWith(color:Theme.of(c).colorScheme.onSurfaceVariant))
+   Row(children:List.generate(6,(i){final d=i<overDeliveries.length?overDeliveries[i]:null;final label=d==null?'':d.kind=='wide'?'Wd':d.kind=='no-ball'?'Nb':d.wicket==1?'W':d.bat==0&&d.extra==0?'•':'${d.bat+d.extra}';final color=d==null?Theme.of(c).colorScheme.outlineVariant:d.wicket==1?Colors.red:d.kind=='wide'||d.kind=='no-ball'?Colors.orange:Theme.of(c).colorScheme.primary;return Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:AspectRatio(aspectRatio:1,child:Container(decoration:BoxDecoration(shape:BoxShape.circle,color:d==null?Colors.transparent:color.withValues(alpha:.14),border:Border.all(color:color,width:1.5)),alignment:Alignment.center,child:Text(d==null?'${i+1}':label,style:TextStyle(fontWeight:FontWeight.w800,color:d==null?Theme.of(c).colorScheme.onSurfaceVariant:color,fontSize:13))))));})),
+   const SizedBox(height:7),Text('Legal balls: $legalCount / 6  •  Wide and no-ball do not use a ball slot',style:Theme.of(c).textTheme.bodySmall?.copyWith(color:Theme.of(c).colorScheme.onSurfaceVariant))
   ])));
  }
  Widget batterTile(BuildContext c,String name,int score,int faced,bool onStrike){return Expanded(child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:onStrike?Theme.of(c).colorScheme.primaryContainer:Theme.of(c).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(16),border:onStrike?Border.all(color:Theme.of(c).colorScheme.primary):null),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[if(onStrike)const Icon(Icons.sports_cricket,size:15),if(onStrike)const SizedBox(width:4),Expanded(child:Text(name,style:const TextStyle(fontWeight:FontWeight.bold),overflow:TextOverflow.ellipsis))]),const SizedBox(height:6),Text('$score',style:Theme.of(c).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w900)),Text('$faced balls faced',style:Theme.of(c).textTheme.bodySmall)])));}
@@ -312,7 +310,7 @@ class _MatchPageState extends State<MatchPage>{
   Text('Match setup',style:Theme.of(c).textTheme.titleLarge),
   Row(children:[Expanded(child:TextField(controller:batCtl,decoration:const InputDecoration(labelText:'Batting team'))),const SizedBox(width:8),Expanded(child:TextField(controller:bowlCtl,decoration:const InputDecoration(labelText:'Bowling team')))]),
   Row(children:[const Text('Overs'),const SizedBox(width:12),DropdownButton<int>(value:overs,items:[5,10,15,20,50].map((v)=>DropdownMenuItem(value:v,child:Text('$v'))).toList(),onChanged:(v)=>setState(()=>overs=v ?? overs)),const Spacer(),Text('Over $overText / $overs',style:const TextStyle(fontWeight:FontWeight.bold))]),
-  Card(color:Theme.of(c).colorScheme.primaryContainer,child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${batCtl.text}  鈥�  ${bowlCtl.text}',style:TextStyle(color:Theme.of(c).colorScheme.onPrimaryContainer,fontWeight:FontWeight.w700)),const SizedBox(height:5),Text('$runs / $wickets',style:Theme.of(c).textTheme.displayMedium?.copyWith(color:Theme.of(c).colorScheme.onPrimaryContainer,fontWeight:FontWeight.bold)),Text('$overText overs   鈥�   Extras $extras',style:TextStyle(color:Theme.of(c).colorScheme.onPrimaryContainer)),const SizedBox(height:12),Row(children:[batterTile(c,striker,strikerRuns,strikerBalls,true),const SizedBox(width:8),batterTile(c,non,nonRuns,nonBalls,false)]),const SizedBox(height:10),Text('Bowler: $bowler',style:TextStyle(color:Theme.of(c).colorScheme.onPrimaryContainer))]))),
+  Card(color:Theme.of(c).colorScheme.primaryContainer,child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${batCtl.text}  •  ${bowlCtl.text}',style:TextStyle(color:Theme.of(c).colorScheme.onPrimaryContainer,fontWeight:FontWeight.w700)),const SizedBox(height:5),Text('$runs / $wickets',style:Theme.of(c).textTheme.displayMedium?.copyWith(color:Theme.of(c).colorScheme.onPrimaryContainer,fontWeight:FontWeight.bold)),Text('$overText overs   •   Extras $extras',style:TextStyle(color:Theme.of(c).colorScheme.onPrimaryContainer)),const SizedBox(height:12),Row(children:[batterTile(c,striker,strikerRuns,strikerBalls,true),const SizedBox(width:8),batterTile(c,non,nonRuns,nonBalls,false)]),const SizedBox(height:10),Text('Bowler: $bowler',style:TextStyle(color:Theme.of(c).colorScheme.onPrimaryContainer))]))),
   overTracker(c),
   const SizedBox(height:8),Text('Runs',style:Theme.of(c).textTheme.titleMedium),
   GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:3,childAspectRatio:2.1,children:[0,1,2,3,4,6].map((v)=>Padding(padding:const EdgeInsets.all(4),child:scoreButton('$v run${v==1?'':'s'}',()=>add('$v','run',v,0,1,0)))).toList()),
@@ -330,8 +328,8 @@ class _MatchPageState extends State<MatchPage>{
   const SizedBox(height:8),Text('Replay / camera',style:Theme.of(c).textTheme.titleMedium),
   Row(children:[Expanded(child:OutlinedButton.icon(onPressed:record,icon:const Icon(Icons.videocam),label:const Text('Record clip'))),const SizedBox(width:8),Expanded(child:OutlinedButton.icon(onPressed:replay,icon:const Icon(Icons.play_circle),label:const Text('Play replay')))]),
   if(videoPath!=null)Text('Saved clip: ${p.basename(videoPath!)}',style:Theme.of(c).textTheme.bodySmall),
-  const SizedBox(height:8),Text('Umpire ball tracking 鈥� tap edit to correct any delivery',style:Theme.of(c).textTheme.titleMedium),
-  ...balls.asMap().entries.toList().reversed.take(18).map((entry)=>ListTile(dense:true,leading:CircleAvatar(child:Text('${entry.key+1}')),title:Text('${entry.value.label} 鈥� ${entry.value.kind}'),subtitle:Text('${entry.value.commentary}\\nBat ${entry.value.bat}, extras ${entry.value.extra} 鈥� legal ball: ${entry.value.legal==1?'yes':'no'} 鈥� wicket ${entry.value.wicket==1?'yes':'no'}'),trailing:IconButton(tooltip:'Umpire: edit this delivery',icon:const Icon(Icons.edit),onPressed:()=>editDelivery(entry.key)))), 
+  const SizedBox(height:8),Text('Umpire ball tracking • tap edit to correct any delivery',style:Theme.of(c).textTheme.titleMedium),
+  ...balls.asMap().entries.toList().reversed.take(18).map((entry)=>ListTile(dense:true,leading:CircleAvatar(child:Text('${entry.key+1}')),title:Text('${entry.value.label} • ${entry.value.kind}'),subtitle:Text('${entry.value.commentary}\\nBat ${entry.value.bat}, extras ${entry.value.extra} • legal ball: ${entry.value.legal==1?'yes':'no'} • wicket ${entry.value.wicket==1?'yes':'no'}'),trailing:IconButton(tooltip:'Umpire: edit this delivery',icon:const Icon(Icons.edit),onPressed:()=>editDelivery(entry.key)))), 
 
  ]);
 }
@@ -353,9 +351,9 @@ double speed=1.0;
  VideoProgressIndicator(ctl!,allowScrubbing:true,padding:const EdgeInsets.symmetric(vertical:16)),
  Row(mainAxisAlignment:MainAxisAlignment.center,children:[IconButton(icon:Icon(ctl!.value.isPlaying?Icons.pause_circle_filled:Icons.play_circle_fill,size:42),onPressed:(){setState(()=>ctl!.value.isPlaying?ctl!.pause():ctl!.play());})]),
  const SizedBox(height:8),const Text('Playback speed',textAlign:TextAlign.center,style:TextStyle(fontWeight:FontWeight.bold)),
- Wrap(alignment:WrapAlignment.center,spacing:8,children:[0.25,0.5,0.75,1.0].map((v)=>ChoiceChip(label:Text('$v脳'),selected:speed==v,onSelected:(_){setState(()=>speed=v);ctl!.setPlaybackSpeed(v);if(!ctl!.value.isPlaying)ctl!.play();})).toList()),
+ Wrap(alignment:WrapAlignment.center,spacing:8,children:[0.25,0.5,0.75,1.0].map((v)=>ChoiceChip(label:Text('$v×'),selected:speed==v,onSelected:(_){setState(()=>speed=v);ctl!.setPlaybackSpeed(v);if(!ctl!.value.isPlaying)ctl!.play();})).toList()),
  const SizedBox(height:8),const Text('Slow playback does not create extra frames that were not captured by the camera.',textAlign:TextAlign.center)
  ]));}
 class HistoryPage extends StatefulWidget{const HistoryPage({super.key});@override State<HistoryPage> createState()=>_HistoryPageState();}
 class _HistoryPageState extends State<HistoryPage>{List<Map<String,Object?>> rows=[];@override void initState(){super.initState();load();}Future<void> load()async{rows=await LocalStore.matches();if(mounted)setState((){});}
-@override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.all(12),children:[Text('Saved matches',style:Theme.of(c).textTheme.headlineSmall),const SizedBox(height:8),if(rows.isEmpty)const Text('No saved matches yet.') ,...rows.map((m)=>Card(child:ListTile(leading:const Icon(Icons.sports_cricket),title:Text(m['title'] as String),subtitle:Text('${m['runs']}/${m['wickets']} 鈥� ${m['deliveryCount']} deliveries 鈥� ${m['created']}'))))]);}
+@override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.all(12),children:[Text('Saved matches',style:Theme.of(c).textTheme.headlineSmall),const SizedBox(height:8),if(rows.isEmpty)const Text('No saved matches yet.') ,...rows.map((m)=>Card(child:ListTile(leading:const Icon(Icons.sports_cricket),title:Text(m['title'] as String),subtitle:Text('${m['runs']}/${m['wickets']} • ${m['deliveryCount']} deliveries • ${m['created']}'))))]);}
