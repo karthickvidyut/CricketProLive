@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:video_player/video_player.dart';
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,12 +34,15 @@ class LocalStore {
   static Future<Database> get db async {
     if (_db != null) return _db!;
     final dir = await getDatabasesPath();
-    _db = await openDatabase(p.join(dir, 'cricketpro.db'), version: 3,
+    _db = await openDatabase(p.join(dir, 'cricketpro.db'), version: 4,
       onCreate: (d, v) async {
         await d.execute('CREATE TABLE teams(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)');
         await d.execute('CREATE TABLE players(id INTEGER PRIMARY KEY AUTOINCREMENT, teamId INTEGER NOT NULL, name TEXT NOT NULL)');
         await d.execute('CREATE TABLE matches(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, overs INTEGER, batting TEXT, bowling TEXT, runs INTEGER, wickets INTEGER, deliveryCount INTEGER, balls TEXT, created TEXT)');
         await d.execute('CREATE TABLE profiles(id INTEGER PRIMARY KEY AUTOINCREMENT, firstName TEXT NOT NULL, lastName TEXT NOT NULL, email TEXT NOT NULL UNIQUE, phone TEXT, photoPath TEXT, preferredGround TEXT, created TEXT)');
+        await d.execute('CREATE TABLE events(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, ground TEXT NOT NULL, eventDate TEXT NOT NULL, eventTime TEXT NOT NULL, team1Name TEXT NOT NULL DEFAULT \'Team 1\', team2Name TEXT NOT NULL DEFAULT \'Team 2\', created TEXT NOT NULL)');
+        await d.execute('CREATE TABLE event_votes(id INTEGER PRIMARY KEY AUTOINCREMENT, eventId INTEGER NOT NULL, profileId INTEGER NOT NULL, vote TEXT NOT NULL, updated TEXT NOT NULL, UNIQUE(eventId,profileId))');
+        await d.execute('CREATE TABLE event_team_members(id INTEGER PRIMARY KEY AUTOINCREMENT, eventId INTEGER NOT NULL, profileId INTEGER NOT NULL, teamNo INTEGER NOT NULL, UNIQUE(eventId,profileId))');
       },
       onUpgrade: (d, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -46,6 +50,11 @@ class LocalStore {
         }
         if (oldVersion < 3) {
           await d.execute('CREATE TABLE profiles(id INTEGER PRIMARY KEY AUTOINCREMENT, firstName TEXT NOT NULL, lastName TEXT NOT NULL, email TEXT NOT NULL UNIQUE, phone TEXT, photoPath TEXT, preferredGround TEXT, created TEXT)');
+        }
+        if (oldVersion < 4) {
+          await d.execute('CREATE TABLE events(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, ground TEXT NOT NULL, eventDate TEXT NOT NULL, eventTime TEXT NOT NULL, team1Name TEXT NOT NULL DEFAULT \'Team 1\', team2Name TEXT NOT NULL DEFAULT \'Team 2\', created TEXT NOT NULL)');
+          await d.execute('CREATE TABLE event_votes(id INTEGER PRIMARY KEY AUTOINCREMENT, eventId INTEGER NOT NULL, profileId INTEGER NOT NULL, vote TEXT NOT NULL, updated TEXT NOT NULL, UNIQUE(eventId,profileId))');
+          await d.execute('CREATE TABLE event_team_members(id INTEGER PRIMARY KEY AUTOINCREMENT, eventId INTEGER NOT NULL, profileId INTEGER NOT NULL, teamNo INTEGER NOT NULL, UNIQUE(eventId,profileId))');
         }
       });
     return _db!;
@@ -62,6 +71,15 @@ class LocalStore {
   static Future<void> deletePlayer(int id) async => (await db).delete('players',where:'id=?',whereArgs:[id]);
   static Future<int> saveMatch(Map<String,Object?> data) async => (await db).insert('matches',data,conflictAlgorithm:ConflictAlgorithm.replace);
   static Future<List<Map<String,Object?>>> matches() async => (await db).query('matches',orderBy:'id DESC');
+  static Future<List<Map<String,Object?>>> events() async => (await db).query('events',orderBy:'eventDate DESC,eventTime DESC');
+  static Future<int> addEvent(Map<String,Object?> data) async => (await db).insert('events',data);
+  static Future<void> updateEvent(int id, Map<String,Object?> data) async => (await db).update('events',data,where:'id=?',whereArgs:[id]);
+  static Future<List<Map<String,Object?>>> votes(int eventId) async => (await db).rawQuery('SELECT v.profileId,v.vote,v.updated,p.firstName,p.lastName,p.email,p.photoPath FROM event_votes v JOIN profiles p ON p.id=v.profileId WHERE v.eventId=? ORDER BY p.firstName,p.lastName',[eventId]);
+  static Future<void> setVote(int eventId,int profileId,String vote) async => (await db).insert('event_votes',{'eventId':eventId,'profileId':profileId,'vote':vote,'updated':DateTime.now().toIso8601String()},conflictAlgorithm:ConflictAlgorithm.replace);
+  static Future<List<Map<String,Object?>>> teamMembers(int eventId) async => (await db).rawQuery('SELECT m.profileId,m.teamNo,p.firstName,p.lastName,p.photoPath FROM event_team_members m JOIN profiles p ON p.id=m.profileId WHERE m.eventId=? ORDER BY p.firstName,p.lastName',[eventId]);
+  static Future<void> assignEventPlayer(int eventId,int profileId,int teamNo) async => (await db).insert('event_team_members',{'eventId':eventId,'profileId':profileId,'teamNo':teamNo},conflictAlgorithm:ConflictAlgorithm.replace);
+  static Future<void> removeEventPlayer(int eventId,int profileId) async { final d=await db; await d.delete('event_team_members',where:'eventId=? AND profileId=?',whereArgs:[eventId,profileId]); }
+  static Future<void> clearEventTeams(int eventId) async => (await db).delete('event_team_members',where:'eventId=?',whereArgs:[eventId]);
 }
 
 class Delivery {
@@ -92,11 +110,12 @@ class _HomePageState extends State<HomePage> {
   int tab=0;
   @override Widget build(BuildContext context)=>Scaffold(
     appBar: AppBar(title: const Text('🏏 CricketPro Live'), actions:[IconButton(icon:const Icon(Icons.info_outline),onPressed:()=>showAboutDialog(context:context,applicationName:'CricketPro Live',children:[const Text('Offline cricket scorer with local video replay.')]))]),
-    body: IndexedStack(index:tab,children:const [DashboardPage(),TeamsPage(),RegistrationPage(),MatchPage(),HistoryPage()]),
+    body: IndexedStack(index:tab,children:const [DashboardPage(),TeamsPage(),RegistrationPage(),EventsPage(),MatchPage(),HistoryPage()]),
     bottomNavigationBar: NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [
       NavigationDestination(icon:Icon(Icons.dashboard_outlined),selectedIcon:Icon(Icons.dashboard),label:'Home'),
       NavigationDestination(icon:Icon(Icons.groups_outlined),selectedIcon:Icon(Icons.groups),label:'Teams'),
       NavigationDestination(icon:Icon(Icons.person_add_alt_1_outlined),selectedIcon:Icon(Icons.person),label:'Players'),
+      NavigationDestination(icon:Icon(Icons.event_available_outlined),selectedIcon:Icon(Icons.event),label:'Events'),
       NavigationDestination(icon:Icon(Icons.sports_cricket_outlined),selectedIcon:Icon(Icons.sports_cricket),label:'Scoring'),
       NavigationDestination(icon:Icon(Icons.history),label:'History')]),
   );
@@ -227,6 +246,149 @@ class _RegistrationPageState extends State<RegistrationPage> {
   const SizedBox(height:12),Text('Registered players on this device (${rows.length})',style:Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),
   ...rows.map((r)=>Card(child:ListTile(leading:(r['photoPath'] as String?)!=null&&File(r['photoPath'] as String).existsSync()?CircleAvatar(backgroundImage:FileImage(File(r['photoPath'] as String))):const CircleAvatar(child:Icon(Icons.person)),title:Text('${r['firstName']} ${r['lastName']}'),subtitle:Text('${r['email']}\n${r['phone']??'No phone'}'),isThreeLine:true)))
  ]);
+}
+
+
+class EventsPage extends StatefulWidget {
+  const EventsPage({super.key});
+  @override State<EventsPage> createState() => _EventsPageState();
+}
+
+class _EventsPageState extends State<EventsPage> {
+  List<Map<String,Object?>> eventRows = [];
+  List<Map<String,Object?>> playerRows = [];
+  bool loading = true;
+
+  @override void initState() { super.initState(); refresh(); }
+  Future<void> refresh() async {
+    final e = await LocalStore.events();
+    final p = await LocalStore.profiles();
+    if (mounted) setState(() { eventRows=e; playerRows=p; loading=false; });
+  }
+
+  Future<void> createEvent() async {
+    final title = TextEditingController();
+    final ground = TextEditingController();
+    DateTime date = DateTime.now().add(const Duration(days:1));
+    TimeOfDay time = const TimeOfDay(hour:9,minute:0);
+    final ok = await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setD)=>AlertDialog(
+      title: const Text('Create cricket event'),
+      content: SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:title,decoration:const InputDecoration(labelText:'Event name')),
+        TextField(controller:ground,decoration:const InputDecoration(labelText:'Ground / location')),
+        const SizedBox(height:12),
+        ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.calendar_month),title:const Text('Event date'),subtitle:Text('${date.month.toString().padLeft(2,'0')}/${date.day.toString().padLeft(2,'0')}/${date.year}'),onTap:()async{final d=await showDatePicker(context:ctx,initialDate:date,firstDate:DateTime.now().subtract(const Duration(days:365)),lastDate:DateTime.now().add(const Duration(days:730)));if(d!=null)setD(()=>date=d);}),
+        ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.schedule),title:const Text('Start time'),subtitle:Text(time.format(ctx)),onTap:()async{final t=await showTimePicker(context:ctx,initialTime:time);if(t!=null)setD(()=>time=t);}),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Create'))],
+    )));
+    if(ok==true && title.text.trim().isNotEmpty && ground.text.trim().isNotEmpty){
+      await LocalStore.addEvent({'title':title.text.trim(),'ground':ground.text.trim(),'eventDate':'${date.year.toString().padLeft(4,'0')}-${date.month.toString().padLeft(2,'0')}-${date.day.toString().padLeft(2,'0')}','eventTime':time.format(context),'team1Name':'Team 1','team2Name':'Team 2','created':DateTime.now().toIso8601String()});
+      await refresh();
+    }
+    title.dispose(); ground.dispose();
+  }
+
+  @override Widget build(BuildContext context) {
+    return Scaffold(
+      body: loading ? const Center(child:CircularProgressIndicator()) : ListView(padding:const EdgeInsets.all(14),children:[
+        Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+          Text('Cricket events',style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w800)),
+          FilledButton.icon(onPressed:createEvent,icon:const Icon(Icons.add),label:const Text('Create event'))
+        ]),
+        const SizedBox(height:8),
+        if(playerRows.isEmpty) const Card(child:Padding(padding:EdgeInsets.all(14),child:Text('Register players first. Then create an event and record their availability votes.'))),
+        if(eventRows.isEmpty) const Card(child:Padding(padding:EdgeInsets.all(18),child:Text('No events yet. Create an event with a date, start time and ground.'))),
+        ...eventRows.map((e)=>EventCard(event:e,players:playerRows,onChanged:refresh))
+      ]),
+    );
+  }
+}
+
+class EventCard extends StatefulWidget {
+  final Map<String,Object?> event;
+  final List<Map<String,Object?>> players;
+  final Future<void> Function() onChanged;
+  const EventCard({super.key,required this.event,required this.players,required this.onChanged});
+  @override State<EventCard> createState()=>_EventCardState();
+}
+class _EventCardState extends State<EventCard> {
+  List<Map<String,Object?>> voteRows=[];
+  List<Map<String,Object?>> teamRows=[];
+  String team1='Team 1',team2='Team 2';
+  int get eventId=>widget.event['id'] as int;
+  @override void initState(){super.initState();team1=(widget.event['team1Name'] as String?)??'Team 1';team2=(widget.event['team2Name'] as String?)??'Team 2';load();}
+  Future<void> load() async {
+    final v=await LocalStore.votes(eventId);
+    final t=await LocalStore.teamMembers(eventId);
+    if(mounted) setState(() { voteRows=v; teamRows=t; });
+  }
+  String playerName(Map<String,Object?> p)=>'${p['firstName']} ${p['lastName']}';
+  String voteFor(int id) {
+    for (final row in voteRows) {
+      if (row['profileId'] == id) return row['vote'] as String;
+    }
+    return 'Pending';
+  }
+  Future<void> vote(int profileId,String value)async{await LocalStore.setVote(eventId,profileId,value);await load();}
+  Future<void> editNames()async{
+    final a=TextEditingController(text:team1),b=TextEditingController(text:team2);
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Edit team names'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:a,decoration:const InputDecoration(labelText:'Team 1')),TextField(controller:b,decoration:const InputDecoration(labelText:'Team 2'))]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save'))]));
+    if(ok==true){team1=a.text.trim().isEmpty?'Team 1':a.text.trim();team2=b.text.trim().isEmpty?'Team 2':b.text.trim();await LocalStore.updateEvent(eventId,{'team1Name':team1,'team2Name':team2});if(mounted)setState((){});}
+    a.dispose();b.dispose();
+  }
+  Future<void> assign(int profileId,int teamNo)async{await LocalStore.assignEventPlayer(eventId,profileId,teamNo);await load();}
+  Future<void> rematch()async{await LocalStore.clearEventTeams(eventId);await load();}
+  Widget avatar(Map<String,Object?> p,{double radius=18}){final path=p['photoPath'] as String?;return CircleAvatar(radius:radius,backgroundImage:path!=null&&File(path).existsSync()?FileImage(File(path)):null,child:path==null||!File(path).existsSync()?const Icon(Icons.person,size:18):null);}
+  @override Widget build(BuildContext context){
+    final yes=voteRows.where((v)=>v['vote']=='YES').length;
+    final no=voteRows.where((v)=>v['vote']=='NO').length;
+    final pending=widget.players.length-yes-no;
+    final selectedIds=teamRows.map((m)=>m['profileId'] as int).toSet();
+    final yesPlayers=widget.players.where((p)=>voteFor(p['id'] as int)=='YES').toList();
+    final available=yesPlayers.where((p)=>!selectedIds.contains(p['id'] as int)).toList();
+    final team1Players=teamRows.where((m)=>m['teamNo']==1).toList();
+    final team2Players=teamRows.where((m)=>m['teamNo']==2).toList();
+    final date=(widget.event['eventDate'] as String?)??'';
+    final time=(widget.event['eventTime'] as String?)??'';
+    return Card(margin:const EdgeInsets.only(top:10),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(widget.event['title'] as String,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
+      const SizedBox(height:5),
+      Row(children:[const Icon(Icons.location_on_outlined,size:17),const SizedBox(width:4),Expanded(child:Text(widget.event['ground'] as String)),IconButton(tooltip:'Local weather',icon:const Icon(Icons.cloud_outlined),onPressed:()async{final uri=Uri.parse('https://www.google.com/search?q=${Uri.encodeComponent('weather ${widget.event['ground']}')}');await launchUrl(uri,mode:LaunchMode.externalApplication);})]),
+      Text('Event date: $date  •  Start: $time',style:Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight:FontWeight.w600)),
+      const SizedBox(height:8),
+      Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[Text('YES $yes',style:const TextStyle(color:Colors.green,fontWeight:FontWeight.bold)),Text('NO $no',style:const TextStyle(color:Colors.red,fontWeight:FontWeight.bold)),Text('Pending $pending')]),
+      const Divider(),
+      Text('Player availability votes',style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),
+      if(widget.players.isEmpty) const Text('No registered players yet.'),
+      ...widget.players.map((p){final v=voteFor(p['id'] as int);return ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:avatar(p),title:Text(playerName(p)),subtitle:Text(v),trailing:Wrap(spacing:2,children:[IconButton(tooltip:'Vote YES',visualDensity:VisualDensity.compact,onPressed:()=>vote(p['id'] as int,'YES'),icon:Icon(Icons.check_circle,color:v=='YES'?Colors.green:Colors.grey)),IconButton(tooltip:'Vote NO',visualDensity:VisualDensity.compact,onPressed:()=>vote(p['id'] as int,'NO'),icon:Icon(Icons.cancel,color:v=='NO'?Colors.red:Colors.grey))]));}),
+      const Divider(),
+      Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('Team selection',style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),TextButton(onPressed:editNames,child:const Text('Edit team names'))]),
+      Text('Drag YES voters into either team. Assigned players disappear from the available list.'),
+      const SizedBox(height:8),
+      Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Expanded(child:teamDropZone(team1,1,team1Players)),
+        const SizedBox(width:8),
+        Expanded(child:teamDropZone(team2,2,team2Players))
+      ]),
+      const SizedBox(height:8),
+      Text('Available YES voters (${available.length})',style:const TextStyle(fontWeight:FontWeight.bold)),
+      if(available.isEmpty) const Padding(padding:EdgeInsets.all(8),child:Text('No unassigned YES voters.')),
+      ...available.map((p)=>Draggable<int>(data:p['id'] as int,feedback:Material(elevation:4,borderRadius:BorderRadius.circular(20),child:Padding(padding:const EdgeInsets.all(8),child:Text(playerName(p)))),childWhenDragging:Opacity(opacity:.35,child:ListTile(dense:true,leading:avatar(p),title:Text(playerName(p)))),child:ListTile(dense:true,leading:avatar(p),title:Text(playerName(p)),trailing:PopupMenuButton<int>(tooltip:'Assign to team',onSelected:(n)=>assign(p['id'] as int,n),itemBuilder:(c)=>[PopupMenuItem(value:1,child:Text(team1)),PopupMenuItem(value:2,child:Text(team2))])))),
+      Row(mainAxisAlignment:MainAxisAlignment.end,children:[TextButton.icon(onPressed:rematch,icon:const Icon(Icons.replay),label:const Text('Re-match / Reset teams'))])
+    ])));
+  }
+  Widget teamDropZone(String name,int teamNo,List<Map<String,Object?>> members){
+    return DragTarget<int>(onWillAcceptWithDetails:(_)=>true,onAcceptWithDetails:(d)=>assign(d.data,teamNo),builder:(context,candidates,rejected)=>Container(
+      constraints:const BoxConstraints(minHeight:100),padding:const EdgeInsets.all(8),
+      decoration:BoxDecoration(color:candidates.isNotEmpty?Theme.of(context).colorScheme.primaryContainer:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(14),border:Border.all(color:Theme.of(context).colorScheme.outlineVariant)),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(name,style:const TextStyle(fontWeight:FontWeight.bold)),
+        if(members.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:12),child:Text('Drop players here',style:TextStyle(fontSize:12))),
+        ...members.map((m)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:CircleAvatar(radius:13,child:Text('${members.indexOf(m)+1}')),title:Text('${m['firstName']} ${m['lastName']}',maxLines:1,overflow:TextOverflow.ellipsis),trailing:IconButton(visualDensity:VisualDensity.compact,icon:const Icon(Icons.close,size:17),onPressed:()=>LocalStore.removeEventPlayer(eventId,m['profileId'] as int).then((_)=>load()))))
+      ])
+    ));
+  }
 }
 
 class MatchPage extends StatefulWidget{const MatchPage({super.key});@override State<MatchPage> createState()=>_MatchPageState();}
