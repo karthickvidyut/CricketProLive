@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:async';
 import 'package:camera/camera.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -264,8 +265,6 @@ class _MatchPageState extends State<MatchPage>{
   final currentOver=balls.where((d)=>d.legal==1).toList();
   final remainder=currentOver.length%6;
   final legalInOver=remainder==0 && currentOver.isNotEmpty?6:remainder;
-  final lastOverBalls=currentOver.length>=6?currentOver.sublist(currentOver.length-legalInOver):currentOver;
-  final deliveries=balls.reversed.takeWhile((d)=>d.legal==0).toList().reversed.toList();
   final overDeliveries=<Delivery>[];
   int seenLegal=0;
   for(final d in balls.reversed){overDeliveries.insert(0,d);if(d.legal==1){seenLegal++;if(seenLegal==6)break;}}
@@ -273,7 +272,7 @@ class _MatchPageState extends State<MatchPage>{
   return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('CURRENT OVER',style:Theme.of(c).textTheme.labelLarge?.copyWith(fontWeight:FontWeight.w800,letterSpacing:1)),Text('${6-legalCount} legal balls left',style:Theme.of(c).textTheme.labelMedium?.copyWith(color:Theme.of(c).colorScheme.primary,fontWeight:FontWeight.bold))]),
    const SizedBox(height:12),
-   Row(children:List.generate(6,(i){final d=i<overDeliveries.length?overDeliveries[i]:null;final label=d==null?'':d.kind=='wide'?'Wd':d.kind=='no-ball'?'Nb':d.wicket==1?'W':d.bat==0&&d.extra==0?'•':'${d.bat+d.extra}';final color=d==null?Theme.of(c).colorScheme.outlineVariant:d.wicket==1?Colors.red:d.kind=='wide'||d.kind=='no-ball'?Colors.orange:Theme.of(c).colorScheme.primary;return Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:AspectRatio(aspectRatio:1,child:Container(decoration:BoxDecoration(shape:BoxShape.circle,color:d==null?Colors.transparent:color.withOpacity(.14),border:Border.all(color:color,width:1.5)),alignment:Alignment.center,child:Text(d==null?'${i+1}':label,style:TextStyle(fontWeight:FontWeight.w800,color:d==null?Theme.of(c).colorScheme.onSurfaceVariant:color,fontSize:13))))));})),
+   Row(children:List.generate(6,(i){final d=i<overDeliveries.length?overDeliveries[i]:null;final label=d==null?'':d.kind=='wide'?'Wd':d.kind=='no-ball'?'Nb':d.wicket==1?'W':d.bat==0&&d.extra==0?'•':'${d.bat+d.extra}';final color=d==null?Theme.of(c).colorScheme.outlineVariant:d.wicket==1?Colors.red:d.kind=='wide'||d.kind=='no-ball'?Colors.orange:Theme.of(c).colorScheme.primary;return Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:AspectRatio(aspectRatio:1,child:Container(decoration:BoxDecoration(shape:BoxShape.circle,color:d==null?Colors.transparent:color.withValues(alpha:.14),border:Border.all(color:color,width:1.5)),alignment:Alignment.center,child:Text(d==null?'${i+1}':label,style:TextStyle(fontWeight:FontWeight.w800,color:d==null?Theme.of(c).colorScheme.onSurfaceVariant:color,fontSize:13))))));})),
    const SizedBox(height:7),Text('Legal balls: $legalCount / 6  •  Wide and no-ball do not use a ball slot',style:Theme.of(c).textTheme.bodySmall?.copyWith(color:Theme.of(c).colorScheme.onSurfaceVariant))
   ])));
  }
@@ -355,7 +354,7 @@ double speed=1.0;
  VideoProgressIndicator(ctl!,allowScrubbing:true,padding:const EdgeInsets.symmetric(vertical:16)),
  Row(mainAxisAlignment:MainAxisAlignment.center,children:[IconButton(icon:Icon(ctl!.value.isPlaying?Icons.pause_circle_filled:Icons.play_circle_fill,size:42),onPressed:(){setState(()=>ctl!.value.isPlaying?ctl!.pause():ctl!.play());})]),
  const SizedBox(height:8),const Text('Playback speed',textAlign:TextAlign.center,style:TextStyle(fontWeight:FontWeight.bold)),
- Wrap(alignment:WrapAlignment.center,spacing:8,children:[0.25,0.5,0.75,1.0].map((v)=>ChoiceChip(label:Text('${v}×'),selected:speed==v,onSelected:(_){setState(()=>speed=v);ctl!.setPlaybackSpeed(v);if(!ctl!.value.isPlaying)ctl!.play();})).toList()),
+ Wrap(alignment:WrapAlignment.center,spacing:8,children:[0.25,0.5,0.75,1.0].map((v)=>ChoiceChip(label:Text('$v×'),selected:speed==v,onSelected:(_){setState(()=>speed=v);ctl!.setPlaybackSpeed(v);if(!ctl!.value.isPlaying)ctl!.play();})).toList()),
  const SizedBox(height:8),const Text('Slow playback does not create extra frames that were not captured by the camera.',textAlign:TextAlign.center)
  ]));}
 class HistoryPage extends StatefulWidget{const HistoryPage({super.key});@override State<HistoryPage> createState()=>_HistoryPageState();}
