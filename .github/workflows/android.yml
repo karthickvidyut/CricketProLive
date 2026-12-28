@@ -6,6 +6,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,63 +30,68 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: Generate Android platform
-        run: flutter create --platforms=android,ios .
-
-      - name: Configure camera and microphone permissions
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          manifest = Path('android/app/src/main/AndroidManifest.xml')
-          if manifest.exists():
-              content = manifest.read_text()
-              permissions = [
-                  '    <uses-permission android:name="android.permission.CAMERA" />',
-                  '    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
-              ]
-              for permission in permissions:
-                  if permission not in content:
-                      content = content.replace('<application', permission + chr(10) + '    <application', 1)
-              manifest.write_text(content)
-          info = Path('ios/Runner/Info.plist')
-          if info.exists():
-              content = info.read_text()
-              entries = [
-                  ('NSCameraUsageDescription', 'Record cricket replay clips.'),
-                  ('NSMicrophoneUsageDescription', 'Record audio with cricket replay clips.'),
-              ]
-              for key, value in entries:
-                  if f'<key>{key}</key>' not in content:
-                      entry = f'    <key>{key}</key>' + chr(10) + f'    <string>{value}</string>'
-                      content = content.replace('</dict>', entry + chr(10) + '</dict>', 1)
-              info.write_text(content)
-          PY
+        run: flutter create --platforms=android .
 
       - name: Get dependencies
         run: flutter pub get
 
+      - name: Configure camera and microphone permissions
+        shell: bash
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          permissions = [
+              '<uses-permission android:name="android.permission.CAMERA" />',
+              '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
+              '<uses-permission android:name="android.permission.INTERNET" />',
+          ]
+          for permission in permissions:
+              if permission not in content:
+                  content = content.replace("<application", f"{permission}\n    <application", 1)
+          manifest.write_text(content)
+          PYCODE
+
       - name: Analyze code
         run: flutter analyze lib
 
-      - name: Build APK (retry transient Maven Central rate limits)
+      - name: Build APK with Supabase configuration (retry transient Maven errors)
         working-directory: android
         shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          set +e
+          set -euo pipefail
+          if [[ -z "$SUPABASE_URL" || -z "$SUPABASE_PUBLISHABLE_KEY" ]]; then
+            echo "ERROR: SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY repository secret is missing."
+            exit 1
+          fi
+
+          URL_DEFINE=$(printf '%s' "SUPABASE_URL=$SUPABASE_URL" | base64 -w 0)
+          KEY_DEFINE=$(printf '%s' "SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY" | base64 -w 0)
+          DART_DEFINES="$URL_DEFINE,$KEY_DEFINE"
+
+          result=1
           for attempt in 1 2 3; do
             echo "APK build attempt ${attempt}/3"
+            set +e
             ./gradlew app:assembleRelease \
+              -Pdart-defines="$DART_DEFINES" \
               -x :image_picker_android:lintVitalAnalyzeRelease \
               --no-daemon --max-workers=2
             result=$?
-            if [ "$result" -eq 0 ]; then
+            set -e
+            if [[ "$result" -eq 0 ]]; then
               exit 0
             fi
-            if [ "$attempt" -lt 3 ]; then
+            if [[ "$attempt" -lt 3 ]]; then
               wait_seconds=$((attempt * 30))
-              echo "Build failed (possibly temporary HTTP 429). Retrying in ${wait_seconds}s..."
+              echo "Build failed. Retrying in ${wait_seconds}s..."
               sleep "$wait_seconds"
             fi
           done
@@ -94,11 +102,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p artifacts
-          echo "Searching for generated APK files..."
-          find . -type f -name '*.apk' -not -path './.git/*' -not -path './artifacts/*' -print
           find . -type f -name '*.apk' -not -path './.git/*' -not -path './artifacts/*' -exec cp {} artifacts/ \;
           if ! find artifacts -maxdepth 1 -type f -name '*.apk' -print -quit | grep -q .; then
-            echo "ERROR: Gradle reported success, but no APK was found."
+            echo "ERROR: Gradle completed but no APK was found."
             exit 1
           fi
           ls -lh artifacts/
