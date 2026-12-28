@@ -321,71 +321,138 @@ class _HomePageState extends State<HomePage> {
     SystemChrome.setPreferredOrientations(scoring
       ? const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
       : const [DeviceOrientation.portraitUp]);
+    // In landscape scoring, Android status/navigation bars are hidden. A
+    // swipe from either screen edge reveals them temporarily (immersiveSticky).
+    SystemChrome.setEnabledSystemUIMode(
+      scoring ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+    );
   }
-  @override void dispose(){_setScoringOrientation(false);super.dispose();}
+
+  void _navigateTo(int destination) {
+    _setScoringOrientation(destination == 4);
+    if (mounted) setState(() => tab = destination);
+  }
+
+  @override
+  void dispose() {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    _setScoringOrientation(false);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final landscapeScoring = tab == 4 && MediaQuery.of(context).orientation == Orientation.landscape;
+    final landscapeScoring =
+        tab == 4 && MediaQuery.of(context).orientation == Orientation.landscape;
+
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: landscapeScoring ? 48 : 56,
-        title: Text('🏏 CricketPro Live', style: TextStyle(fontSize: landscapeScoring ? 18 : 20)),
-        actions: [
-          if (tab == 4)
-            IconButton(
-              tooltip: 'Rotate scoring screen',
-              icon: const Icon(Icons.screen_rotation_alt),
-              onPressed: () {
-                final landscape = MediaQuery.of(context).orientation == Orientation.landscape;
-                SystemChrome.setPreferredOrientations(landscape
-                    ? const [DeviceOrientation.portraitUp]
-                    : const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
-              },
+      // The normal app bar and bottom navigation are removed in landscape
+      // scoring so the umpire console gets the full device height.
+      appBar: landscapeScoring
+          ? null
+          : AppBar(
+              title: const Text('🏏 CricketPro Live'),
+              actions: [
+                if (tab == 4)
+                  IconButton(
+                    tooltip: 'Rotate scoring screen',
+                    icon: const Icon(Icons.screen_rotation_alt),
+                    onPressed: () {
+                      SystemChrome.setPreferredOrientations(
+                        const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight],
+                      );
+                      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+                    },
+                  ),
+                IconButton(
+                  icon: const Icon(Icons.info_outline),
+                  onPressed: () => showAboutDialog(
+                    context: context,
+                    applicationName: 'CricketPro Live',
+                    children: const [Text('Offline cricket scorer with local video replay.')],
+                  ),
+                ),
+              ],
             ),
-          IconButton(
-            icon: const Icon(Icons.info_outline),
-            onPressed: () => showAboutDialog(
-              context: context,
-              applicationName: 'CricketPro Live',
-              children: const [Text('Offline cricket scorer with local video replay.')],
-            ),
-          ),
-        ],
-      ),
       body: SafeArea(
-        child: IndexedStack(
-          index: tab,
+        top: !landscapeScoring,
+        bottom: !landscapeScoring,
+        child: Stack(
           children: [
-            DashboardPage(onNavigate: (v) { _setScoringOrientation(v == 4); setState(() => tab = v); }),
-            const TeamsPage(),
-            const RegistrationPage(),
-            const EventsPage(),
-            const MatchPage(),
-            const AiCricketPage(),
-            const HistoryPage(),
+            IndexedStack(
+              index: tab,
+              children: [
+                DashboardPage(onNavigate: _navigateTo),
+                const TeamsPage(),
+                const RegistrationPage(),
+                const EventsPage(),
+                const MatchPage(),
+                const AiCricketPage(),
+                const HistoryPage(),
+              ],
+            ),
+            if (landscapeScoring)
+              Positioned(
+                top: 7,
+                right: 8,
+                child: Material(
+                  color: const Color(0xdd10243a),
+                  shape: const CircleBorder(
+                    side: BorderSide(color: Color(0xff398dbb), width: 1),
+                  ),
+                  child: PopupMenuButton<int>(
+                    tooltip: 'Navigation and display options',
+                    icon: const Icon(Icons.more_horiz, color: Color(0xff8feaff)),
+                    onSelected: (value) {
+                      if (value == 99) {
+                        _setScoringOrientation(false);
+                        if (mounted) setState(() => tab = 0);
+                      } else {
+                        _navigateTo(value);
+                      }
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(value: 0, child: Text('Home')),
+                      PopupMenuItem(value: 1, child: Text('Teams')),
+                      PopupMenuItem(value: 2, child: Text('Players')),
+                      PopupMenuItem(value: 3, child: Text('Events')),
+                      PopupMenuItem(value: 5, child: Text('AI Coach')),
+                      PopupMenuItem(value: 6, child: Text('History')),
+                      PopupMenuDivider(),
+                      PopupMenuItem(value: 99, child: Text('Exit full-screen scoring')),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        height: landscapeScoring ? 62 : 76,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        labelTextStyle: WidgetStateProperty.resolveWith((states)=>TextStyle(
-          fontSize:landscapeScoring?8:10,
-          fontWeight:states.contains(WidgetState.selected)?FontWeight.w900:FontWeight.w600,
-          color:states.contains(WidgetState.selected)?const Color(0xff59d7ff):const Color(0xff91a6b4),
-        )),
-        selectedIndex: tab,
-        onDestinationSelected: (v) { _setScoringOrientation(v == 4); setState(() => tab = v); },
-        destinations: [
-          NavigationDestination(icon: Icon(Icons.dashboard_outlined,size:landscapeScoring?18:23), selectedIcon: Icon(Icons.dashboard,size:landscapeScoring?18:23), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.groups_outlined,size:landscapeScoring?18:23), selectedIcon: Icon(Icons.groups,size:landscapeScoring?18:23), label: 'Teams'),
-          NavigationDestination(icon: Icon(Icons.person_add_alt_1_outlined,size:landscapeScoring?18:23), selectedIcon: Icon(Icons.person,size:landscapeScoring?18:23), label: 'Players'),
-          NavigationDestination(icon: Icon(Icons.event_available_outlined,size:landscapeScoring?18:23), selectedIcon: Icon(Icons.event,size:landscapeScoring?18:23), label: 'Events'),
-          NavigationDestination(icon: Icon(Icons.sports_cricket_outlined,size:landscapeScoring?18:23), selectedIcon: Icon(Icons.sports_cricket,size:landscapeScoring?18:23), label: 'Scoring'),
-          NavigationDestination(icon: Icon(Icons.auto_awesome_outlined,size:landscapeScoring?18:23), selectedIcon: Icon(Icons.auto_awesome,size:landscapeScoring?18:23), label: 'AI Coach'),
-          NavigationDestination(icon: Icon(Icons.history,size:landscapeScoring?18:23), label: 'History'),
-        ],
-      ),
+      bottomNavigationBar: landscapeScoring
+          ? null
+          : NavigationBar(
+              height: 76,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+                fontSize: 10,
+                fontWeight: states.contains(WidgetState.selected)
+                    ? FontWeight.w900
+                    : FontWeight.w600,
+                color: states.contains(WidgetState.selected)
+                    ? const Color(0xff59d7ff)
+                    : const Color(0xff91a6b4),
+              )),
+              selectedIndex: tab,
+              onDestinationSelected: _navigateTo,
+              destinations: const [
+                NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Home'),
+                NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups), label: 'Teams'),
+                NavigationDestination(icon: Icon(Icons.person_add_alt_1_outlined), selectedIcon: Icon(Icons.person), label: 'Players'),
+                NavigationDestination(icon: Icon(Icons.event_available_outlined), selectedIcon: Icon(Icons.event), label: 'Events'),
+                NavigationDestination(icon: Icon(Icons.sports_cricket_outlined), selectedIcon: Icon(Icons.sports_cricket), label: 'Scoring'),
+                NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome), label: 'AI Coach'),
+                NavigationDestination(icon: Icon(Icons.history), label: 'History'),
+              ],
+            ),
     );
   }
 }
@@ -1721,7 +1788,7 @@ class _MatchPageState extends State<MatchPage>{
                         initialValue:battingTeamName,
                         isExpanded:true,
                         decoration:const InputDecoration(labelText:'Batting team',isDense:true),
-                        items:{battingTeamName,bowlingTeamName}.map((name)=>DropdownMenuItem(value:name,child:Text(name,overflow:TextOverflow.ellipsis))).toList(),
+                        items:[battingTeamName,bowlingTeamName].toSet().map((name)=>DropdownMenuItem(value:name,child:Text(name,overflow:TextOverflow.ellipsis))).toList(),
                         onChanged:(value){if(value!=null)changeBattingTeam(value);},
                       ),
                       DropdownButtonFormField<String>(
@@ -1729,7 +1796,7 @@ class _MatchPageState extends State<MatchPage>{
                         initialValue:bowlingTeamName,
                         isExpanded:true,
                         decoration:const InputDecoration(labelText:'Bowling team',isDense:true),
-                        items:{battingTeamName,bowlingTeamName}.map((name)=>DropdownMenuItem(value:name,child:Text(name,overflow:TextOverflow.ellipsis))).toList(),
+                        items:[battingTeamName,bowlingTeamName].toSet().map((name)=>DropdownMenuItem(value:name,child:Text(name,overflow:TextOverflow.ellipsis))).toList(),
                         onChanged:(value){if(value!=null)changeBowlingTeam(value);},
                       ),
                     ],
@@ -1933,7 +2000,7 @@ class _MatchPageState extends State<MatchPage>{
                     rolePlayerCard(
                       role:'CURRENT BOWLER',player:bowler,
                       options:bowlingTeamPlayers,
-                      detail:"${_bowlingFigures(bowler)['overs']} ov  •  ${_bowlingFigures(bowler)['wickets']}/${_bowlingFigures(bowler)['runs']}",
+                      detail:(_bowlingFigures(bowler)['overs']).toString()+' ov  •  '+ '${_bowlingFigures(bowler)['wickets']}/${_bowlingFigures(bowler)['runs']}',
                       accent:const Color(0xffffc66b),
                       onSelected:(v){setState(()=>bowler=v);_persistActiveMatch();},
                     ),
