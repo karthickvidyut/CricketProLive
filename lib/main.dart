@@ -19,11 +19,11 @@ Future<void> main() async {
 class CricketProApp extends StatelessWidget {
   const CricketProApp({super.key});
 
-  static const Color _background = Color(0xff061321);
-  static const Color _surface = Color(0xff102235);
-  static const Color _surfaceRaised = Color(0xff162d42);
-  static const Color _mint = Color(0xff4de0ae);
-  static const Color _emerald = Color(0xff08a878);
+  static const Color _background = Color(0xff050f1e);
+  static const Color _surface = Color(0xff10223a);
+  static const Color _surfaceRaised = Color(0xff19314d);
+  static const Color _mint = Color(0xff59d7ff);
+  static const Color _emerald = Color(0xff0879d8);
 
   @override
   Widget build(BuildContext context) {
@@ -36,13 +36,13 @@ class CricketProApp extends StatelessWidget {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: _emerald,
+        seedColor: const Color(0xff258fe8),
         brightness: Brightness.dark,
         surface: _surface,
       ).copyWith(
         primary: _mint,
         onPrimary: const Color(0xff04251d),
-        secondary: _emerald,
+        secondary: const Color(0xff4b9df5),
         onSecondary: Colors.white,
         error: const Color(0xffff6878),
         onError: Colors.white,
@@ -52,7 +52,7 @@ class CricketProApp extends StatelessWidget {
         onSurfaceVariant: const Color(0xffa8bdca),
         outline: const Color(0xff355064),
         outlineVariant: const Color(0xff243c50),
-        tertiary: const Color(0xffffc56a),
+        tertiary: const Color(0xffb477ff),
         onTertiary: const Color(0xff2c1b00),
       ),
       scaffoldBackgroundColor: _background,
@@ -89,9 +89,9 @@ class CricketProApp extends StatelessWidget {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xff091a28),
+        backgroundColor: const Color(0xff071426),
         surfaceTintColor: Colors.transparent,
-        indicatorColor: const Color(0xff164b3d),
+        indicatorColor: const Color(0xff193b5b),
         elevation: 0,
         height: 76,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
@@ -108,7 +108,7 @@ class CricketProApp extends StatelessWidget {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xff142a3e),
+        fillColor: const Color(0xff142942),
         hintStyle: const TextStyle(color: Color(0xff8299a8)),
         labelStyle: const TextStyle(color: Color(0xffa9c0cc), fontWeight: FontWeight.w600),
         floatingLabelStyle: const TextStyle(color: _mint, fontWeight: FontWeight.w800),
@@ -133,7 +133,7 @@ class CricketProApp extends StatelessWidget {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: _mint,
-          side: const BorderSide(color: Color(0xff39745f)),
+          side: const BorderSide(color: Color(0xff3976a8)),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           textStyle: const TextStyle(fontWeight: FontWeight.w800),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
@@ -348,6 +348,26 @@ class _DashboardPageState extends State<DashboardPage> {
   ]);
  }
 }
+
+Widget _dashboardAction(BuildContext context,{required IconData icon,required Color color,required String title,required String subtitle,required VoidCallback onTap}) => Card(
+ child:InkWell(
+  borderRadius:BorderRadius.circular(22),
+  onTap:onTap,
+  child:Padding(
+   padding:const EdgeInsets.symmetric(horizontal:15,vertical:13),
+   child:Row(children:[
+    Container(width:43,height:43,decoration:BoxDecoration(shape:BoxShape.circle,color:color.withValues(alpha:.14),border:Border.all(color:color.withValues(alpha:.7))),child:Icon(icon,color:color,size:22)),
+    const SizedBox(width:13),
+    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Text(title,style:const TextStyle(color:Color(0xffedf5ff),fontWeight:FontWeight.w800,fontSize:14)),
+     const SizedBox(height:3),
+     Text(subtitle,style:const TextStyle(color:Color(0xff9eb4c9),fontSize:11)),
+    ])),
+    const Icon(Icons.chevron_right,color:Color(0xff8aa9c5)),
+   ]),
+  ),
+ ),
+);
 
 Future<String?> askText(BuildContext c,String title,[String initial='']) async {
   final ctl=TextEditingController(text:initial);
@@ -924,10 +944,10 @@ class _MatchPageState extends State<MatchPage>{
     children:List.generate(6,(i){
      final d=i<overDeliveries.length?overDeliveries[i]:null;
      final label=d==null?'${i+1}':d.kind=='wide'?'Wd':d.kind=='no-ball'?'Nb':d.wicket==1?'W':d.bat==0&&d.extra==0?'•':'${d.bat+d.extra}';
-     final color=d==null?const Color(0xff456078):d.wicket==1?const Color(0xffff647c):d.kind=='wide'||d.kind=='no-ball'?const Color(0xffffbd66):const Color(0xff54d8b5);
+     final color=d==null?const Color(0xff71869a):d.wicket==1?const Color(0xffff365d):d.kind=='wide'?const Color(0xffffad32):d.kind=='no-ball'?const Color(0xff398dff):d.bat==6?const Color(0xffb52cff):d.bat==4?const Color(0xff19e69a):const Color(0xff91a5b7);
      return AnimatedContainer(
       duration:const Duration(milliseconds:180),
-      width:42,height:42,
+      width:36,height:36,
       decoration:BoxDecoration(
        shape:BoxShape.circle,
        gradient:d==null?null:LinearGradient(colors:[color.withValues(alpha:.24),color.withValues(alpha:.10)],begin:Alignment.topLeft,end:Alignment.bottomRight),
@@ -941,7 +961,7 @@ class _MatchPageState extends State<MatchPage>{
     }),
    ),
    const SizedBox(height:7),
-   Text('Legal balls: $legalCount / 6  •  Wide and no-ball do not use a ball slot',style:Theme.of(c).textTheme.bodySmall?.copyWith(color:Theme.of(c).colorScheme.onSurfaceVariant))
+   Text('LEGAL BALLS  $legalCount / 6   •   WD / NB do not use a slot',style:const TextStyle(color:Color(0xff9aafc1),fontSize:10,fontWeight:FontWeight.w700,letterSpacing:.25))
   ])));
  }
  Widget batterTile(BuildContext c,String name,int score,int faced,bool onStrike){return Expanded(child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:onStrike?Theme.of(c).colorScheme.primaryContainer:Theme.of(c).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(16),border:onStrike?Border.all(color:Theme.of(c).colorScheme.primary):null),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[if(onStrike)const Icon(Icons.sports_cricket,size:15),if(onStrike)const SizedBox(width:4),Expanded(child:Text(name,style:const TextStyle(fontWeight:FontWeight.bold),overflow:TextOverflow.ellipsis))]),const SizedBox(height:6),Text('$score',style:Theme.of(c).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w900)),Text('$faced balls faced',style:Theme.of(c).textTheme.bodySmall)])));}
@@ -993,6 +1013,24 @@ class _MatchPageState extends State<MatchPage>{
   return CircleAvatar(radius:size/2,backgroundColor:const Color(0xff176454),backgroundImage:has?FileImage(File(path)):null,child:has?null:Text(initials,style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:size*.3)));
  }
 
+ Widget _teamLogo(String name, Color accent,{double size=46}) {
+  final initials=name.trim().split(RegExp(r'\s+')).where((part)=>part.isNotEmpty).take(2).map((part)=>part[0].toUpperCase()).join();
+  return Container(
+    width:size,height:size,
+    decoration:BoxDecoration(
+      shape:BoxShape.circle,
+      gradient:LinearGradient(
+        colors:[accent.withValues(alpha:.95),accent.withValues(alpha:.42)],
+        begin:Alignment.topLeft,end:Alignment.bottomRight,
+      ),
+      border:Border.all(color:accent.withValues(alpha:.9),width:1.6),
+      boxShadow:[BoxShadow(color:accent.withValues(alpha:.20),blurRadius:10,spreadRadius:1)],
+    ),
+    alignment:Alignment.center,
+    child:Text(initials.isEmpty?'XI':initials,style:TextStyle(color:Colors.white,fontSize:size*.30,fontWeight:FontWeight.w900,letterSpacing:.5)),
+  );
+ }
+
  Widget _smallStat(String label,String value)=>Container(
   padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
   decoration:BoxDecoration(color:Colors.white.withValues(alpha:.09),borderRadius:BorderRadius.circular(8)),
@@ -1003,12 +1041,20 @@ class _MatchPageState extends State<MatchPage>{
   final f=_battingFigures(player);
   return Expanded(child:Container(
    padding:const EdgeInsets.all(12),
-   decoration:BoxDecoration(color:onStrike?const Color(0xff0b493b):const Color(0xff142b3d),borderRadius:BorderRadius.circular(17),border:Border.all(color:onStrike?const Color(0xff62e8bd):const Color(0xff34536a))),
+   decoration:BoxDecoration(
+    gradient:LinearGradient(
+      colors:onStrike?[const Color(0xff1b3550),const Color(0xff10263a)]:[const Color(0xff142b40),const Color(0xff0d2032)],
+      begin:Alignment.topLeft,end:Alignment.bottomRight,
+    ),
+    borderRadius:BorderRadius.circular(17),
+    border:Border.all(color:onStrike?const Color(0xff8e9fff):const Color(0xff344e66),width:onStrike?1.5:1),
+    boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.12),blurRadius:10,offset:const Offset(0,4))],
+   ),
    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Row(children:[_playerAvatar(player,size:38),const SizedBox(width:7),Expanded(child:Text(player,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:12),overflow:TextOverflow.ellipsis)),if(onStrike)const Icon(Icons.sports_cricket,color:Color(0xff7df1cb),size:17)]),
-    Text(onStrike?'ON STRIKE':'NON-STRIKER',style:const TextStyle(color:Color(0xff86e9c9),fontSize:9,fontWeight:FontWeight.w900)),
+    Text(onStrike?'ON STRIKE':'NON-STRIKER',style:TextStyle(color:onStrike?const Color(0xffb7c5ff):const Color(0xff9aafc1),fontSize:9,fontWeight:FontWeight.w900,letterSpacing:.5)),
     const SizedBox(height:8),
-    Row(crossAxisAlignment:CrossAxisAlignment.end,children:[Text('${f['runs']}',style:const TextStyle(color:Colors.white,fontSize:28,fontWeight:FontWeight.w900)),const SizedBox(width:5),Padding(padding:const EdgeInsets.only(bottom:4),child:Text('(${f['balls']})',style:const TextStyle(color:Colors.white70))),const Spacer(),Text('SR ${(f['sr'] as double).toStringAsFixed(1)}',style:const TextStyle(color:Color(0xff8af0cf),fontSize:10,fontWeight:FontWeight.w800))]),
+    Row(crossAxisAlignment:CrossAxisAlignment.end,children:[Text('${f['runs']}',style:const TextStyle(color:Colors.white,fontSize:28,fontWeight:FontWeight.w900)),const SizedBox(width:5),Padding(padding:const EdgeInsets.only(bottom:4),child:Text('(${f['balls']})',style:const TextStyle(color:Colors.white70))),const Spacer(),Text('SR ${(f['sr'] as double).toStringAsFixed(1)}',style:const TextStyle(color:Color(0xffc0cce0),fontSize:10,fontWeight:FontWeight.w800))]),
     const SizedBox(height:8),
     Wrap(spacing:5,runSpacing:5,children:[_smallStat('0s','${f['dots']}'),_smallStat('1s','${f['1s']}'),_smallStat('2s','${f['2s']}'),_smallStat('4s','${f['4s']}'),_smallStat('6s','${f['6s']}')]),
    ]),
@@ -1019,9 +1065,14 @@ class _MatchPageState extends State<MatchPage>{
   final f=_bowlingFigures(bowler);
   return Container(
    padding:const EdgeInsets.all(14),
-   decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xff142c43),Color(0xff203e54)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xff34536b))),
+   decoration:BoxDecoration(
+      gradient:const LinearGradient(colors:[Color(0xff172c43),Color(0xff0d1f31)],begin:Alignment.topLeft,end:Alignment.bottomRight),
+      borderRadius:BorderRadius.circular(18),
+      border:Border.all(color:const Color(0xff38516b)),
+      boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.12),blurRadius:12,offset:const Offset(0,5))],
+    ),
    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Row(children:[_playerAvatar(bowler,size:44),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('CURRENT BOWLER',style:TextStyle(color:Colors.white60,fontSize:9,fontWeight:FontWeight.w900,letterSpacing:1)),Text(bowler,style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w900))])),Text('${f['wickets']}/${f['runs']}',style:const TextStyle(color:Color(0xff83f0cc),fontSize:22,fontWeight:FontWeight.w900))]),
+    Row(children:[_playerAvatar(bowler,size:44),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('CURRENT BOWLER',style:TextStyle(color:Colors.white60,fontSize:9,fontWeight:FontWeight.w900,letterSpacing:1)),Text(bowler,style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w900))])),Text('${f['wickets']}/${f['runs']}',style:const TextStyle(color:Color(0xffd9e4f2),fontSize:22,fontWeight:FontWeight.w900))]),
     const SizedBox(height:12),
     Row(children:[
      Expanded(child:_bowlerMetric('OVERS','${f['overs']}')),
@@ -1158,7 +1209,55 @@ class _MatchPageState extends State<MatchPage>{
  }
  Future<void> record()async{try{final cams=await availableCameras();if(!mounted)return;if(cams.isEmpty)throw Exception('No camera found');final path=await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>RecordPage(camera:cams.first)));if(!mounted)return;if(path!=null)setState(()=>videoPath=path);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Camera unavailable: $e')));}}
  void replay() {if(videoPath==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Record a replay clip first.')));return;}Navigator.push(context,MaterialPageRoute(builder:(_)=>VideoPage(path:videoPath!)));}
- Widget scoreButton(String t,VoidCallback f)=>FilledButton(onPressed:f,style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(vertical:16)),child:Text(t,style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold)));
+ Widget _roundScoreControl(String value,String caption,VoidCallback onTap,{Color accent=const Color(0xff91a5b7),double diameter=58}) {
+  return Semantics(
+    button:true,
+    label:'$value $caption',
+    child:InkWell(
+      customBorder:const CircleBorder(),
+      onTap:onTap,
+      child:Container(
+        width:diameter,height:diameter,
+        decoration:BoxDecoration(
+          shape:BoxShape.circle,
+          gradient:LinearGradient(
+            colors:[accent.withValues(alpha:.34),accent.withValues(alpha:.12)],
+            begin:Alignment.topLeft,end:Alignment.bottomRight,
+          ),
+          border:Border.all(color:accent,width:1.8),
+          boxShadow:[BoxShadow(color:accent.withValues(alpha:.13),blurRadius:9,spreadRadius:1)],
+        ),
+        child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+          Text(value,style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:caption.isEmpty?21:18,height:1)),
+          if(caption.isNotEmpty)Text(caption,style:const TextStyle(color:Colors.white70,fontSize:8,fontWeight:FontWeight.w800,height:1.2)),
+        ]),
+      ),
+    ),
+  );
+ }
+
+ Widget _extraScoreControl(String label,String sub,VoidCallback onTap,{Color accent=const Color(0xff91a5b7),bool wicket=false}) {
+  return Semantics(
+    button:true,label:'$label $sub',
+    child:InkWell(
+      borderRadius:BorderRadius.circular(24),
+      onTap:onTap,
+      child:Container(
+        constraints:const BoxConstraints(minWidth:62,minHeight:43),
+        padding:const EdgeInsets.symmetric(horizontal:11,vertical:7),
+        decoration:BoxDecoration(
+          borderRadius:BorderRadius.circular(24),
+          gradient:LinearGradient(colors:[accent.withValues(alpha:.30),accent.withValues(alpha:.12)],begin:Alignment.topLeft,end:Alignment.bottomRight),
+          border:Border.all(color:accent,width:1.5),
+        ),
+        child:Column(mainAxisSize:MainAxisSize.min,children:[
+          Text(label,style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w900,height:1)),
+          if(sub.isNotEmpty)Text(sub,style:const TextStyle(color:Colors.white70,fontSize:8,fontWeight:FontWeight.w800)),
+        ]),
+      ),
+    ),
+  );
+ }
 
  @override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.all(14),children:[
   Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('Umpire / live scoring',style:Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),IconButton(tooltip:'Reload events',onPressed:loadMatchEvents,icon:const Icon(Icons.refresh))]),
@@ -1205,13 +1304,30 @@ class _MatchPageState extends State<MatchPage>{
   ] else const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('Assign YES voters to both event teams to load the player selectors.')),
   Container(
    padding:const EdgeInsets.all(17),
-   decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xff071a2b),Color(0xff075747),Color(0xff087d62)],begin:Alignment.topLeft,end:Alignment.bottomRight),borderRadius:BorderRadius.circular(24),boxShadow:[BoxShadow(color:const Color(0xff00a878).withValues(alpha:.16),blurRadius:22,offset:const Offset(0,9))]),
+   decoration:BoxDecoration(
+     gradient:const LinearGradient(colors:[Color(0xff172e46),Color(0xff10253a),Color(0xff0b1b2b)],begin:Alignment.topLeft,end:Alignment.bottomRight),
+     borderRadius:BorderRadius.circular(24),
+     border:Border.all(color:const Color(0xff38536d),width:1.1),
+     boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.18),blurRadius:20,offset:const Offset(0,8))],
+    ),
    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Row(children:[const Icon(Icons.circle,color:Color(0xffff5268),size:9),const SizedBox(width:6),const Text('LIVE MATCH CENTRE',style:TextStyle(color:Colors.white70,fontSize:10,fontWeight:FontWeight.w900,letterSpacing:1.2)),const Spacer(),Text('$overText / $overs OV',style:const TextStyle(color:Color(0xffa4f4d9),fontWeight:FontWeight.w900))]),
     const SizedBox(height:10),
-    Text(batCtl.text,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:16)),
-    Row(crossAxisAlignment:CrossAxisAlignment.end,children:[Text('$runs/$wickets',style:const TextStyle(color:Colors.white,fontSize:44,fontWeight:FontWeight.w900,letterSpacing:-1.5)),const SizedBox(width:12),Padding(padding:const EdgeInsets.only(bottom:8),child:Text('Extras $extras',style:const TextStyle(color:Colors.white70,fontWeight:FontWeight.w700)))]),
-    Text('BOWLING  •  ${bowlCtl.text}',style:const TextStyle(color:Color(0xffb7f5df),fontSize:10,fontWeight:FontWeight.w800)),
+    Row(children:[
+     _teamLogo(batCtl.text,const Color(0xff6e91ff),size:42),
+     const SizedBox(width:10),
+     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(batCtl.text,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:16),maxLines:1,overflow:TextOverflow.ellipsis),
+      Text('BATTING  •  ${overText} OVERS',style:const TextStyle(color:Color(0xffa9bdd4),fontSize:9,fontWeight:FontWeight.w800,letterSpacing:.7)),
+     ])),
+     Text('$runs/$wickets',style:const TextStyle(color:Colors.white,fontSize:39,fontWeight:FontWeight.w900,letterSpacing:-1.4)),
+    ]),
+    Row(children:[
+     _teamLogo(bowlCtl.text,const Color(0xffb17aff),size:25),
+     const SizedBox(width:7),
+     Expanded(child:Text('BOWLING  •  ${bowlCtl.text}',style:const TextStyle(color:Color(0xffb7c8dc),fontSize:10,fontWeight:FontWeight.w800),maxLines:1,overflow:TextOverflow.ellipsis)),
+     Text('Extras $extras',style:const TextStyle(color:Colors.white70,fontSize:10,fontWeight:FontWeight.w700)),
+    ]),
     const SizedBox(height:13),
     Row(children:[_batterScorecard(striker,onStrike:true),const SizedBox(width:8),_batterScorecard(non,onStrike:false)]),
     const SizedBox(height:12),
@@ -1220,13 +1336,20 @@ class _MatchPageState extends State<MatchPage>{
   ),
   const SizedBox(height:14),
   Text('Batting scorecard',style:Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900)),
-  Card(child:Padding(padding:const EdgeInsets.all(11),child:Column(children:[
-   Row(children:[const Expanded(flex:3,child:Text('BATTER',style:TextStyle(fontSize:9,fontWeight:FontWeight.w900))),for(final h in ['R','B','4s','6s','SR'])Expanded(child:Text(h,textAlign:TextAlign.end,style:const TextStyle(fontSize:9,fontWeight:FontWeight.w900)))]),
-   const Divider(),
+  Container(
+   padding:const EdgeInsets.all(12),
+   decoration:BoxDecoration(
+    gradient:const LinearGradient(colors:[Color(0xff152b41),Color(0xff0e2032)],begin:Alignment.topLeft,end:Alignment.bottomRight),
+    borderRadius:BorderRadius.circular(20),
+    border:Border.all(color:const Color(0xff3a5878)),
+   ),
+   child:Column(children:[
+   Row(children:[const Expanded(flex:3,child:Text('BATTER',style:TextStyle(color:Color(0xff9fb2c6),fontSize:9,fontWeight:FontWeight.w900,letterSpacing:.8))),for(final h in ['R','B','4s','6s','SR'])Expanded(child:Text(h,textAlign:TextAlign.end,style:const TextStyle(color:Color(0xff9fb2c6),fontSize:9,fontWeight:FontWeight.w900)))]),
+   const Divider(color:Color(0xff30485f)),
    ...battingTeamPlayers.map((name){
     final f=_battingFigures(name);final isOut=dismissedBatters.contains(name);final atCrease=name==striker||name==non;
     return Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Row(children:[
-     Expanded(flex:3,child:Row(children:[_playerAvatar(name,size:27),const SizedBox(width:5),Expanded(child:Text('$name${isOut?' • OUT':atCrease?' • NOT OUT':''}',style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700),maxLines:1,overflow:TextOverflow.ellipsis))])),
+     Expanded(flex:3,child:Row(children:[_playerAvatar(name,size:27),const SizedBox(width:5),Expanded(child:Text('$name${isOut?' • OUT':atCrease?' • NOT OUT':''}',style:TextStyle(color:isOut?const Color(0xffff8294):const Color(0xffe3ebf4),fontSize:10,fontWeight:FontWeight.w700),maxLines:1,overflow:TextOverflow.ellipsis))])),
      Expanded(child:Text('${f['runs']}',textAlign:TextAlign.end,style:const TextStyle(fontWeight:FontWeight.w800))),
      Expanded(child:Text('${f['balls']}',textAlign:TextAlign.end)),
      Expanded(child:Text('${f['4s']}',textAlign:TextAlign.end)),
@@ -1234,19 +1357,32 @@ class _MatchPageState extends State<MatchPage>{
      Expanded(child:Text((f['sr'] as double).toStringAsFixed(1),textAlign:TextAlign.end)),
     ]));
    }),
-  ]))),
+  ])),
   overTracker(c),
-  const SizedBox(height:8),Text('Runs',style:Theme.of(c).textTheme.titleMedium),
-  GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:3,childAspectRatio:2.1,children:[0,1,2,3,4,6].map((v)=>Padding(padding:const EdgeInsets.all(4),child:scoreButton('$v run${v==1?'':'s'}',()=>add('$v','run',v,0,1,0)))).toList()),
-  Text('Extras & wicket',style:Theme.of(c).textTheme.titleMedium),
-  const Text('Wide adds one run and no-ball adds zero runs under your scoring rule. Both require another delivery and do not consume a legal ball.',style:TextStyle(fontSize:12)),
-  GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:2.2,children:[
-   Padding(padding:const EdgeInsets.all(4),child:scoreButton('Wide +1',()=>add('Wd','wide',0,1,0,0))),
-   Padding(padding:const EdgeInsets.all(4),child:scoreButton('No ball (0 runs)',()=>add('Nb','no-ball',0,0,0,0))),
-   Padding(padding:const EdgeInsets.all(4),child:scoreButton('Bye +1',()=>add('B','bye',0,1,1,0))),
-   Padding(padding:const EdgeInsets.all(4),child:scoreButton('Leg bye +1',()=>add('Lb','leg-bye',0,1,1,0))),
-   Padding(padding:const EdgeInsets.all(4),child:scoreButton('WICKET • Select type',wicketDialog)),
-   Padding(padding:const EdgeInsets.all(4),child:scoreButton('Penalty +5',()=>add('P','penalty',0,5,0,0))),
+  const SizedBox(height:10),
+  Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+   Text('SCORING',style:Theme.of(c).textTheme.titleSmall?.copyWith(fontWeight:FontWeight.w900,letterSpacing:1.1)),
+   Text('Tap a run',style:Theme.of(c).textTheme.bodySmall?.copyWith(color:Colors.white60)),
+  ]),
+  const SizedBox(height:9),
+  Wrap(alignment:WrapAlignment.spaceBetween,spacing:7,runSpacing:9,children:[
+   _roundScoreControl('0','DOT',()=>add('0','run',0,0,1,0),accent:const Color(0xff91a5b7),diameter:52),
+   _roundScoreControl('1','RUN',()=>add('1','run',1,0,1,0),accent:const Color(0xff91a5b7),diameter:52),
+   _roundScoreControl('2','RUNS',()=>add('2','run',2,0,1,0),accent:const Color(0xff91a5b7),diameter:52),
+   _roundScoreControl('3','RUNS',()=>add('3','run',3,0,1,0),accent:const Color(0xff91a5b7),diameter:52),
+   _roundScoreControl('4','FOUR',()=>add('4','run',4,0,1,0),accent:const Color(0xff19e69a),diameter:52),
+   _roundScoreControl('6','SIX',()=>add('6','run',6,0,1,0),accent:const Color(0xffb52cff),diameter:52),
+  ]),
+  const SizedBox(height:13),
+  Text('EXTRAS & WICKET',style:Theme.of(c).textTheme.titleSmall?.copyWith(fontWeight:FontWeight.w900,letterSpacing:1.0)),
+  const SizedBox(height:8),
+  Wrap(alignment:WrapAlignment.start,spacing:7,runSpacing:8,children:[
+   _extraScoreControl('WD','+1',()=>add('Wd','wide',0,1,0,0),accent:const Color(0xffffad32)),
+   _extraScoreControl('NB','0',()=>add('Nb','no-ball',0,0,0,0),accent:const Color(0xff398dff)),
+   _extraScoreControl('B','+1',()=>add('B','bye',0,1,1,0)),
+   _extraScoreControl('LB','+1',()=>add('Lb','leg-bye',0,1,1,0)),
+   _extraScoreControl('W','OUT',wicketDialog,accent:const Color(0xffff365d),wicket:true),
+   _extraScoreControl('PEN','+5',()=>add('P','penalty',0,5,0,0),accent:const Color(0xffa66bff)),
   ]),
   Row(children:[Expanded(child:OutlinedButton.icon(onPressed:undo,icon:const Icon(Icons.undo),label:const Text('Undo ball'))),const SizedBox(width:8),Expanded(child:FilledButton.icon(onPressed:save,icon:const Icon(Icons.save),label:const Text('Save match')))]),
   const SizedBox(height:8),Text('Recording and DRS',style:Theme.of(c).textTheme.titleMedium),
@@ -1258,7 +1394,20 @@ class _MatchPageState extends State<MatchPage>{
     ...drsReviews.map((r)=>ListTile(dense:true,leading:const Icon(Icons.fact_check_outlined),title:Text(r)))
   ],
   const SizedBox(height:8),Text('Ball-by-ball timeline',style:Theme.of(c).textTheme.titleMedium),
-  ...balls.asMap().entries.toList().reversed.take(18).map((entry)=>ListTile(dense:true,leading:CircleAvatar(child:Text('${entry.key+1}')),title:Text('${entry.value.label} • ${entry.value.kind}'),subtitle:Text('${entry.value.commentary}\nBat ${entry.value.bat}, extras ${entry.value.extra} • legal ball: ${entry.value.legal==1?'yes':'no'} • wicket ${entry.value.wicket==1?'yes':'no'}'),trailing:IconButton(tooltip:'Edit delivery',icon:const Icon(Icons.edit),onPressed:()=>editDelivery(entry.key))))
+  ...balls.asMap().entries.toList().reversed.take(18).map((entry)=>Container(
+   margin:const EdgeInsets.only(bottom:6),
+   padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),
+   decoration:BoxDecoration(color:const Color(0xff14283b),borderRadius:BorderRadius.circular(13),border:Border.all(color:const Color(0xff2e465e))),
+   child:Row(children:[
+    Container(width:29,height:29,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xff203a52),border:Border.all(color:const Color(0xff71869a))),alignment:Alignment.center,child:Text('${entry.key+1}',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w900))),
+    const SizedBox(width:9),
+    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Text('${entry.value.label} • ${entry.value.kind}',style:const TextStyle(color:Color(0xffe4edf6),fontSize:11,fontWeight:FontWeight.w800)),
+     Text('${entry.value.commentary}  •  Bat ${entry.value.bat}, extras ${entry.value.extra}',style:const TextStyle(color:Color(0xff9fb2c6),fontSize:9),maxLines:2,overflow:TextOverflow.ellipsis),
+    ])),
+    IconButton(tooltip:'Edit delivery',icon:const Icon(Icons.edit,size:16,color:Color(0xffa9bdd4)),onPressed:()=>editDelivery(entry.key)),
+   ]),
+  ))
  ]);
 
 }
@@ -1316,7 +1465,7 @@ class _AiCricketPageState extends State<AiCricketPage> {
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xff102d48), Color(0xff075e59), Color(0xff00a878)],
+                colors: [Color(0xff173e6a), Color(0xff102b4c), Color(0xff0a1b31)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -1326,7 +1475,7 @@ class _AiCricketPageState extends State<AiCricketPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  Icon(Icons.auto_awesome, color: Color(0xff73ffd1)),
+                  Icon(Icons.auto_awesome, color: Color(0xffc18aff)),
                   SizedBox(width: 8),
                   Text('CRICKETPRO INTELLIGENCE', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
                 ]),
@@ -1484,7 +1633,12 @@ class MatchSummaryPage extends StatelessWidget {
    body:ListView(padding:const EdgeInsets.all(14),children:[
     Container(
      padding:const EdgeInsets.all(20),
-     decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xff071a2b),Color(0xff075747),Color(0xff087d62)]),borderRadius:BorderRadius.circular(22)),
+     decoration:BoxDecoration(
+       gradient:const LinearGradient(colors:[Color(0xff173e6a),Color(0xff102b4c),Color(0xff0a1b31)],begin:Alignment.topLeft,end:Alignment.bottomRight),
+       borderRadius:BorderRadius.circular(22),
+       border:Border.all(color:const Color(0xff3b79b5),width:1.2),
+       boxShadow:[BoxShadow(color:const Color(0xff1685e8).withValues(alpha:.12),blurRadius:18,offset:const Offset(0,7))],
+      ),
      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('INNINGS SUMMARY',style:TextStyle(color:Colors.white70,fontWeight:FontWeight.w900,letterSpacing:1.2)),
       const SizedBox(height:10),
@@ -1498,7 +1652,7 @@ class MatchSummaryPage extends StatelessWidget {
        _summaryMetric('WICKETS','$wkts'),
       ]),
       const SizedBox(height:14),
-      Text('Bowling team: $bowling',style:const TextStyle(color:Color(0xffbaf5e1),fontWeight:FontWeight.w700)),
+      Text('Bowling team: $bowling',style:const TextStyle(color:Color(0xffb6d9ff),fontWeight:FontWeight.w700)),
      ]),
     ),
     const SizedBox(height:16),
