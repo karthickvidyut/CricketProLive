@@ -1421,9 +1421,6 @@ class _MatchPageState extends State<MatchPage>{
    padding:padding,decoration:BoxDecoration(
     gradient:const LinearGradient(colors:[Color(0xff10243b),Color(0xff07172a)],begin:Alignment.topLeft,end:Alignment.bottomRight),
     borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xff287fc0),width:1.1)),child:child);
-  Widget section(String title,Widget child)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-   Text(title,style:const TextStyle(color:Color(0xff8feaff),fontWeight:FontWeight.w900,fontSize:12)),
-   const SizedBox(height:6),child]);
   return LayoutBuilder(builder:(context,box)=>SingleChildScrollView(
    padding:const EdgeInsets.fromLTRB(8,6,8,10),child:ConstrainedBox(
     constraints:BoxConstraints(minHeight:box.maxHeight),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
