@@ -197,7 +197,7 @@ class _TeamsPageState extends State<TeamsPage> {
   const Text('This page shows registered player profiles only. Add or edit players from Player registration.'),
   const SizedBox(height:12),
   if(players.isEmpty)const Card(child:Padding(padding:EdgeInsets.all(18),child:Text('No registered players yet. Open Player registration to add a player.'))),
-  ...players.map((p){final path=p['photoPath'] as String?;final has=path!=null&&File(path).existsSync();return Card(child:ListTile(leading:CircleAvatar(backgroundImage:has?FileImage(File(path!)):null,child:has?null:const Icon(Icons.person)),title:Text('${p['firstName']} ${p['lastName']}'),subtitle:Text('${p['email']}\\n${(p['preferredGround'] as String?)??'Ground not specified'}'),isThreeLine:true));})
+  ...players.map((p){final path=p['photoPath'] as String?;final has=path!=null&&File(path).existsSync();return Card(child:ListTile(leading:CircleAvatar(backgroundImage:has?FileImage(File(path)):null,child:has?null:const Icon(Icons.person)),title:Text('${p['firstName']} ${p['lastName']}'),subtitle:Text('${p['email']}\\n${(p['preferredGround'] as String?)??'Ground not specified'}'),isThreeLine:true));})
  ]));
 }
 class RegistrationPage extends StatefulWidget { const RegistrationPage({super.key}); @override State<RegistrationPage> createState()=>_RegistrationPageState(); }
@@ -368,12 +368,14 @@ class _EventCardState extends State<EventCard> {
     final profiles = await LocalStore.profiles();
     final v=await LocalStore.votes(eventId);
     final t=await LocalStore.teamMembers(eventId);
-    if(mounted) setState(() {
-      playerRows=profiles;
-      voteRows=v;
-      teamRows=t;
-      playersLoading=false;
-    });
+    if (mounted) {
+      setState(() {
+        playerRows = profiles;
+        voteRows = v;
+        teamRows = t;
+        playersLoading = false;
+      });
+    }
   }
   String playerName(Map<String,Object?> p)=>'${p['firstName']} ${p['lastName']}';
   String voteFor(int id) {
@@ -408,11 +410,17 @@ class _EventCardState extends State<EventCard> {
         await LocalStore.setVote(eventId,id,'YES');
         await widget.onChanged();
         await load();
-        if(mounted)ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content:Text('Player added and marked YES for this event.')));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Player added and marked YES for this event.')),
+          );
+        }
       } catch(e) {
-        if(mounted)ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content:Text('Could not add player: $e')));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not add player: $e')),
+          );
+        }
       }
     }
     first.dispose();last.dispose();
