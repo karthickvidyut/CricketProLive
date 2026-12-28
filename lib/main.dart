@@ -744,11 +744,9 @@ class _RegistrationPageState extends State<RegistrationPage> {
     }
     password.clear();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Signed in. Player profile is synchronised with Supabase.'),
-        ),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Signed in. Player profile is synchronised with Supabase.'),
+      ));
     }
   } on AuthException catch (error) {
     if (mounted) {
