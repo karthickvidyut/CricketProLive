@@ -308,25 +308,66 @@ class _HomePageState extends State<HomePage> {
       : const [DeviceOrientation.portraitUp]);
   }
   @override void dispose(){_setScoringOrientation(false);super.dispose();}
-  @override Widget build(BuildContext context)=>Scaffold(
-    appBar: AppBar(title: const Text('🏏 CricketPro Live'), actions:[
-      if(tab==4) IconButton(tooltip:'Rotate scoring screen',icon:const Icon(Icons.screen_rotation_alt),onPressed:(){
-        final landscape=MediaQuery.of(context).orientation==Orientation.landscape;
-        SystemChrome.setPreferredOrientations(landscape
-          ? const [DeviceOrientation.portraitUp]
-          : const [DeviceOrientation.landscapeLeft,DeviceOrientation.landscapeRight]);
-      }),
-      IconButton(icon:const Icon(Icons.info_outline),onPressed:()=>showAboutDialog(context:context,applicationName:'CricketPro Live',children:[const Text('Offline cricket scorer with local video replay.')]))]),
-    body: IndexedStack(index:tab,children:[DashboardPage(onNavigate:(v){_setScoringOrientation(v==4);setState(()=>tab=v);}),const TeamsPage(),const RegistrationPage(),const EventsPage(),const MatchPage(),const AiCricketPage(),const HistoryPage()]),
-    bottomNavigationBar: NavigationBar(selectedIndex:tab,onDestinationSelected:(v){_setScoringOrientation(v==4);setState(()=>tab=v);},destinations:const [
-      NavigationDestination(icon:Icon(Icons.dashboard_outlined),selectedIcon:Icon(Icons.dashboard),label:'Home'),
-      NavigationDestination(icon:Icon(Icons.groups_outlined),selectedIcon:Icon(Icons.groups),label:'Teams'),
-      NavigationDestination(icon:Icon(Icons.person_add_alt_1_outlined),selectedIcon:Icon(Icons.person),label:'Players'),
-      NavigationDestination(icon:Icon(Icons.event_available_outlined),selectedIcon:Icon(Icons.event),label:'Events'),
-      NavigationDestination(icon:Icon(Icons.sports_cricket_outlined),selectedIcon:Icon(Icons.sports_cricket),label:'Scoring'),
-      NavigationDestination(icon:Icon(Icons.auto_awesome_outlined),selectedIcon:Icon(Icons.auto_awesome),label:'AI Coach'),
-      NavigationDestination(icon:Icon(Icons.history),label:'History')]),
-  );
+  @override
+  Widget build(BuildContext context) {
+    final landscapeScoring = tab == 4 && MediaQuery.of(context).orientation == Orientation.landscape;
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: landscapeScoring ? 48 : 56,
+        title: Text('🏏 CricketPro Live', style: TextStyle(fontSize: landscapeScoring ? 18 : 20)),
+        actions: [
+          if (tab == 4)
+            IconButton(
+              tooltip: 'Rotate scoring screen',
+              icon: const Icon(Icons.screen_rotation_alt),
+              onPressed: () {
+                final landscape = MediaQuery.of(context).orientation == Orientation.landscape;
+                SystemChrome.setPreferredOrientations(landscape
+                    ? const [DeviceOrientation.portraitUp]
+                    : const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+              },
+            ),
+          IconButton(
+            icon: const Icon(Icons.info_outline),
+            onPressed: () => showAboutDialog(
+              context: context,
+              applicationName: 'CricketPro Live',
+              children: const [Text('Offline cricket scorer with local video replay.')],
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: IndexedStack(
+          index: tab,
+          children: [
+            DashboardPage(onNavigate: (v) { _setScoringOrientation(v == 4); setState(() => tab = v); }),
+            const TeamsPage(),
+            const RegistrationPage(),
+            const EventsPage(),
+            const MatchPage(),
+            const AiCricketPage(),
+            const HistoryPage(),
+          ],
+        ),
+      ),
+      // The seven-tab navigation consumes too much height in landscape and
+      // was covering the umpire console. Keep it on portrait screens only.
+      bottomNavigationBar: landscapeScoring ? null : NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (v) { _setScoringOrientation(v == 4); setState(() => tab = v); },
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups), label: 'Teams'),
+          NavigationDestination(icon: Icon(Icons.person_add_alt_1_outlined), selectedIcon: Icon(Icons.person), label: 'Players'),
+          NavigationDestination(icon: Icon(Icons.event_available_outlined), selectedIcon: Icon(Icons.event), label: 'Events'),
+          NavigationDestination(icon: Icon(Icons.sports_cricket_outlined), selectedIcon: Icon(Icons.sports_cricket), label: 'Scoring'),
+          NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome), label: 'AI Coach'),
+          NavigationDestination(icon: Icon(Icons.history), label: 'History'),
+        ],
+      ),
+    );
+  }
 }
 
 
@@ -1421,11 +1462,11 @@ class _MatchPageState extends State<MatchPage>{
    padding:padding,decoration:BoxDecoration(
     gradient:const LinearGradient(colors:[Color(0xff10243b),Color(0xff07172a)],begin:Alignment.topLeft,end:Alignment.bottomRight),
     borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xff287fc0),width:1.1)),child:child);
-  return LayoutBuilder(builder:(context,box)=>SingleChildScrollView(
-   padding:const EdgeInsets.fromLTRB(8,6,8,10),child:ConstrainedBox(
-    constraints:BoxConstraints(minHeight:box.maxHeight),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+  return LayoutBuilder(builder:(context,box)=>Padding(
+   padding:const EdgeInsets.fromLTRB(8,6,8,8),child:SizedBox(
+    height:box.maxHeight-14,child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
      // Left: event and umpire controls.
-     Expanded(flex:22,child:Column(children:[
+     Expanded(flex:22,child:SingleChildScrollView(child:Column(children:[
       panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
        const Text('MATCH & EVENT',style:TextStyle(color:Color(0xff8feaff),fontWeight:FontWeight.w900,fontSize:12)),
        const SizedBox(height:7),
@@ -1446,10 +1487,10 @@ class _MatchPageState extends State<MatchPage>{
        SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:drsReview,icon:const Icon(Icons.gavel,size:16),label:const Text('DRS review'))),
        SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:save,icon:const Icon(Icons.save,size:16),label:const Text('Save match'))),
       ])),
-     ])),
+     ]))),
      const SizedBox(width:8),
      // Centre: live score, player cards and scorecards.
-     Expanded(flex:48,child:Column(children:[
+     Expanded(flex:48,child:SingleChildScrollView(child:Column(children:[
       panel(Column(children:[
        Row(children:[_teamLogo(batCtl.text,const Color(0xff65cfff),size:35),const SizedBox(width:7),Expanded(child:Text(batCtl.text,style:const TextStyle(fontWeight:FontWeight.w900,fontSize:15),overflow:TextOverflow.ellipsis)),Text('$runs/$wickets',style:const TextStyle(fontSize:30,fontWeight:FontWeight.w900,color:Colors.white)),const SizedBox(width:7),Expanded(child:Text(bowlCtl.text,textAlign:TextAlign.end,style:const TextStyle(fontWeight:FontWeight.w900,fontSize:14),overflow:TextOverflow.ellipsis)),_teamLogo(bowlCtl.text,const Color(0xffb77bff),size:35)]),
        Text('$overText / $overs overs   •   Extras $extras',style:const TextStyle(color:Color(0xff9dc4df),fontSize:11,fontWeight:FontWeight.w700)),
@@ -1467,10 +1508,10 @@ class _MatchPageState extends State<MatchPage>{
        const SizedBox(height:5),
        ...battingTeamPlayers.map((name){final f=_battingFigures(name);final out=dismissedBatters.contains(name);return Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Row(children:[_playerAvatar(name,size:24),const SizedBox(width:5),Expanded(flex:4,child:Text('$name${out?' • OUT':(name==striker||name==non)?' • NOT OUT':''}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700))),for(final v in ['${f['runs']}','${f['balls']}','${f['4s']}','${f['6s']}'])Expanded(child:Text(v,textAlign:TextAlign.end,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700)))]));}),
       ])),
-     ])),
+     ]))),
      const SizedBox(width:8),
      // Right: fast ball entry controls.
-     Expanded(flex:25,child:Column(children:[
+     Expanded(flex:25,child:SingleChildScrollView(child:Column(children:[
       panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
        const Text('RECORD BALL',style:TextStyle(color:Color(0xff8feaff),fontWeight:FontWeight.w900,fontSize:13)),
        const SizedBox(height:8),
@@ -1489,11 +1530,11 @@ class _MatchPageState extends State<MatchPage>{
       const SizedBox(height:8),
       panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
        const Text('CURRENT PLAYERS',style:TextStyle(color:Color(0xff8feaff),fontWeight:FontWeight.w900,fontSize:12)),
-       DropdownButtonFormField<String>(key:ValueKey('land-striker-$striker-${balls.length}'),initialValue:battingTeamPlayers.contains(striker)?striker:null,isExpanded:true,decoration:const InputDecoration(isDense:true,labelText:'Striker'),items:battingTeamPlayers.where((v)=>v!=non).map((v)=>DropdownMenuItem(value:v,child:Text(v,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v){if(v!=null)setState(()=>striker=v);}),
-       DropdownButtonFormField<String>(key:ValueKey('land-non-$non-${balls.length}'),initialValue:battingTeamPlayers.contains(non)?non:null,isExpanded:true,decoration:const InputDecoration(isDense:true,labelText:'Non-striker'),items:battingTeamPlayers.where((v)=>v!=striker).map((v)=>DropdownMenuItem(value:v,child:Text(v,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v){if(v!=null)setState(()=>non=v);}),
-       DropdownButtonFormField<String>(key:ValueKey('land-bowler-$bowler-${balls.length}'),initialValue:bowlingTeamPlayers.contains(bowler)?bowler:null,isExpanded:true,decoration:const InputDecoration(isDense:true,labelText:'Bowler'),items:bowlingTeamPlayers.map((v)=>DropdownMenuItem(value:v,child:Text(v,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v){if(v!=null)setState(()=>bowler=v);}),
+       DropdownButtonFormField<String>(key:ValueKey('land-striker-$striker-${balls.length}'),initialValue:battingTeamPlayers.contains(striker)?striker:null,isExpanded:true,decoration:InputDecoration(isDense:true,labelText:'Striker',prefixIcon:Padding(padding:const EdgeInsets.all(7),child:_playerAvatar(striker,size:18))),items:battingTeamPlayers.where((v)=>v!=non).map((v)=>DropdownMenuItem(value:v,child:Row(children:[_playerAvatar(v,size:16),const SizedBox(width:8),Expanded(child:Text(v,overflow:TextOverflow.ellipsis))]))).toList(),onChanged:(v){if(v!=null)setState(()=>striker=v);}),
+       DropdownButtonFormField<String>(key:ValueKey('land-non-$non-${balls.length}'),initialValue:battingTeamPlayers.contains(non)?non:null,isExpanded:true,decoration:InputDecoration(isDense:true,labelText:'Non-striker',prefixIcon:Padding(padding:const EdgeInsets.all(7),child:_playerAvatar(non,size:18))),items:battingTeamPlayers.where((v)=>v!=striker).map((v)=>DropdownMenuItem(value:v,child:Row(children:[_playerAvatar(v,size:16),const SizedBox(width:8),Expanded(child:Text(v,overflow:TextOverflow.ellipsis))]))).toList(),onChanged:(v){if(v!=null)setState(()=>non=v);}),
+       DropdownButtonFormField<String>(key:ValueKey('land-bowler-$bowler-${balls.length}'),initialValue:bowlingTeamPlayers.contains(bowler)?bowler:null,isExpanded:true,decoration:InputDecoration(isDense:true,labelText:'Bowler',prefixIcon:Padding(padding:const EdgeInsets.all(7),child:_playerAvatar(bowler,size:18))),items:bowlingTeamPlayers.map((v)=>DropdownMenuItem(value:v,child:Row(children:[_playerAvatar(v,size:16),const SizedBox(width:8),Expanded(child:Text(v,overflow:TextOverflow.ellipsis))]))).toList(),onChanged:(v){if(v!=null)setState(()=>bowler=v);}),
       ])),
-     ])),
+     ]))),
     ]))));
  }
 
