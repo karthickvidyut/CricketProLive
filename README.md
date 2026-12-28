@@ -1,18 +1,24 @@
-# CricketPro Live – Local-first upgrade
+# CricketPro Live – Supabase integration baseline
 
-## Included in this source update
-- Local player registration: first name, last name and email required; phone, preferred ground and photo optional.
-- Player photos selected from the phone gallery.
-- Live dashboard clock.
-- ZIP-based US weather lookup and seven-day forecast using Open-Meteo (internet required; no API key).
-- Video replay playback speed controls: 0.25x, 0.5x, 0.75x and 1x, plus scrubbing.
-- Existing local team management, scoring, over tracker, batsman runs/balls faced, commentary, camera recording and match history.
+## What changed
+- Normalized Flutter source path to `lib/main.dart` and workflow path to `.github/workflows/android.yml` (GitHub Actions is case-sensitive).
+- Added optional Supabase initialization using compile-time defines.
+- Added cloud email sign-up and sign-in/profile sync in Player Registration.
+- Kept local SQLite registration and scoring available; cloud profile sync requires an authenticated Supabase session.
+- Added `supabase_flutter` dependency.
 
-## Not yet connected
-- Email verification, event links/voting, cloud sync, public spectator access and remote photo storage require Supabase/API configuration.
-- Weather currently uses ZIP lookup, not a saved ground GPS registry.
-- Slow motion changes playback speed; it cannot recover frames not recorded.
+## Configure GitHub Actions secrets
+In GitHub repository Settings → Secrets and variables → Actions, create:
+- `SUPABASE_URL` = `https://tjnountlnaaxjdhufexm.supabase.co`
+- `SUPABASE_PUBLISHABLE_KEY` = the `sb_publishable_...` key from Supabase API Keys.
+
+Do not add a service-role/secret key. Do not commit credentials into source.
+
+## Email confirmation
+With Supabase email confirmation enabled, sign-up may return no active session until the player confirms their email. The player then enters the same email/password and taps **Already registered? Sign in & sync** to sync their local profile into `public.profiles`.
+
+## Current integration boundary
+This update connects authentication and permanent player profile metadata. It does not yet implement cloud events/votes, realtime ball-event replication, camera pairing, DRS clip transfer, or scheduled deletion. Player photo upload is still local until the private `player-media` bucket and its RLS policies are configured.
 
 ## Build
-Run `flutter pub get`, `flutter analyze lib`, then `flutter build apk --release`.
-This source has not been compiled in this packaging environment. Validate with GitHub Actions before installing.
+GitHub Actions generates the Android platform project and builds the release APK. The source has not been compiled in this environment; validate with the workflow after adding the two repository secrets.
