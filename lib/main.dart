@@ -99,7 +99,9 @@ class LocalStore {
 class Delivery {
   final String label, kind;
   final int bat, extra, legal, wicket;
-  Delivery(this.label,this.kind,this.bat,this.extra,this.legal,this.wicket);
+  final String? wicketType, dismissedBatter, incomingBatter, bowlerName;
+  Delivery(this.label,this.kind,this.bat,this.extra,this.legal,this.wicket,
+      {this.wicketType,this.dismissedBatter,this.incomingBatter,this.bowlerName});
   String get commentary {
     if(kind=='wide') return 'Wide delivery — 1 extra run. Re-bowl required.';
     if(kind=='no-ball') return 'No-ball — 0 runs added under your scoring rule. Re-bowl required.';
@@ -115,8 +117,8 @@ class Delivery {
     if(bat==6) return 'SIX! Hit over the boundary.';
     return '$bat runs scored.';
   }
-  Map<String,dynamic> toJson()=>{'label':label,'kind':kind,'bat':bat,'extra':extra,'legal':legal,'wicket':wicket};
-  factory Delivery.fromJson(Map<String,dynamic> j)=>Delivery(j['label'],j['kind'],j['bat'],j['extra'],j['legal'],j['wicket']);
+  Map<String,dynamic> toJson()=>{'label':label,'kind':kind,'bat':bat,'extra':extra,'legal':legal,'wicket':wicket,'wicketType':wicketType,'dismissedBatter':dismissedBatter,'incomingBatter':incomingBatter,'bowlerName':bowlerName};
+  factory Delivery.fromJson(Map<String,dynamic> j)=>Delivery(j['label'],j['kind'],j['bat'],j['extra'],j['legal'],j['wicket'],wicketType:j['wicketType'],dismissedBatter:j['dismissedBatter'],incomingBatter:j['incomingBatter'],bowlerName:j['bowlerName']);
 }
 
 class HomePage extends StatefulWidget { const HomePage({super.key}); @override State<HomePage> createState()=>_HomePageState(); }
@@ -579,6 +581,7 @@ class _MatchPageState extends State<MatchPage>{
  String battingTeamName='Home XI', bowlingTeamName='Away XI';
  List<String> battingTeamPlayers=[], bowlingTeamPlayers=[];
  final List<String> drsReviews=[];
+ final Set<String> dismissedBatters={};
  @override void initState(){super.initState();loadMatchEvents();}
  Future<void> loadMatchEvents() async {
    final rows=await LocalStore.events();
@@ -601,7 +604,7 @@ class _MatchPageState extends State<MatchPage>{
      openingNon=p1.length>1?p1[1]:'Batter 2';
      striker=openingStriker;non=openingNon;
      bowler=p2.isNotEmpty?p2[0]:'Bowler 1';
-     balls.clear();runs=0;wickets=0;legal=0;
+     balls.clear();runs=0;wickets=0;legal=0;dismissedBatters.clear();
    });
  }
  void changeBattingTeam(String name){
@@ -650,7 +653,7 @@ class _MatchPageState extends State<MatchPage>{
  int get extras=>balls.fold(0,(a,b)=>a+b.extra);
  String get overText=>'${legal~/6}.${legal%6}';
  void add(String label,String kind,int bat,int extra,int isLegal,int wicket){
-  setState(()=>balls.add(Delivery(label,kind,bat,extra,isLegal,wicket)));
+  setState(()=>balls.add(Delivery(label,kind,bat,extra,isLegal,wicket,bowlerName:bowler)));
   recalculate();
  }
  void recalculate(){
@@ -666,6 +669,14 @@ class _MatchPageState extends State<MatchPage>{
    }
    final total=d.bat+d.extra;
    if(d.kind!='wide' && total.isOdd){final t=current;current=other;other=t;}
+   if (d.wicket == 1) {
+    final dismissed = d.dismissedBatter ?? current;
+    final replacement = d.incomingBatter;
+    if (replacement != null && replacement.isNotEmpty) {
+      if (dismissed == current) current = replacement;
+      else if (dismissed == other) other = replacement;
+    }
+   }
    if(d.legal==1 && legal%6==0){final t=current;current=other;other=t;}
   }
   striker=current;non=other;
@@ -687,6 +698,73 @@ class _MatchPageState extends State<MatchPage>{
  }
  Widget batterTile(BuildContext c,String name,int score,int faced,bool onStrike){return Expanded(child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:onStrike?Theme.of(c).colorScheme.primaryContainer:Theme.of(c).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(16),border:onStrike?Border.all(color:Theme.of(c).colorScheme.primary):null),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[if(onStrike)const Icon(Icons.sports_cricket,size:15),if(onStrike)const SizedBox(width:4),Expanded(child:Text(name,style:const TextStyle(fontWeight:FontWeight.bold),overflow:TextOverflow.ellipsis))]),const SizedBox(height:6),Text('$score',style:Theme.of(c).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w900)),Text('$faced balls faced',style:Theme.of(c).textTheme.bodySmall)])));}
  
+
+ Future<void> wicketDialog() async {
+  final available = battingTeamPlayers.where((name) => name != striker && name != non && !dismissedBatters.contains(name)).toList();
+  if (available.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add or assign more batting players before recording a wicket.')));
+    return;
+  }
+  String type = 'Caught';
+  String dismissed = striker;
+  String incoming = available.first;
+  final result = await showDialog<Map<String,String>>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, refresh) => AlertDialog(
+        title: const Text('Record wicket'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(
+              initialValue: type,
+              decoration: const InputDecoration(labelText: 'Wicket type'),
+              items: const ['Caught','Bowled','LBW','Run out','Stumped','Hit wicket','Retired hurt']
+                .map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+              onChanged: (v) => refresh(() => type = v ?? type),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: dismissed,
+              decoration: const InputDecoration(labelText: 'Which batter is out?'),
+              items: [striker, non].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+              onChanged: (v) => refresh(() => dismissed = v ?? dismissed),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: incoming,
+              decoration: const InputDecoration(labelText: 'Next batter coming to crease'),
+              items: available.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+              onChanged: (v) => refresh(() => incoming = v ?? incoming),
+            ),
+            const SizedBox(height: 8),
+            Text('Bowler: $bowler', style: const TextStyle(fontWeight: FontWeight.w600)),
+            const Text('Caught / Bowled / LBW / Run out etc. are recorded as separate wicket types.'),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, {'type': type, 'dismissed': dismissed, 'incoming': incoming}), child: const Text('Confirm wicket')),
+        ],
+      ),
+    ),
+  );
+  if (result == null) return;
+  setState(() {
+    dismissedBatters.add(result['dismissed']!);
+    balls.add(Delivery('W', 'wicket', 0, 0, 1, 1,
+      wicketType: result['type'],
+      dismissedBatter: result['dismissed'],
+      incomingBatter: result['incoming'],
+      bowlerName: bowler));
+  });
+  recalculate();
+  if (mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${result['dismissed']} out (${result['type']}). ${result['incoming']} comes to the crease.')),
+    );
+  }
+ }
+
  Future<void> noBallDialog() async {
   // CricketPro custom scoring rule: a no-ball adds zero runs and is not a legal ball.
   add('Nb','no-ball',0,0,0,0);
@@ -713,7 +791,14 @@ class _MatchPageState extends State<MatchPage>{
   setState(()=>balls[index]=Delivery('${result['kind']}',result['kind'],result['bat'],result['extra'],result['legal'],result['wicket']));
   recalculate();
  }
- void undo(){if(balls.isEmpty)return;setState(()=>balls.removeLast());recalculate();}
+ void undo(){
+  if(balls.isEmpty)return;
+  setState(()=>balls.removeLast());
+  dismissedBatters
+    ..clear()
+    ..addAll(balls.where((d)=>d.wicket==1 && d.dismissedBatter!=null).map((d)=>d.dismissedBatter!));
+  recalculate();
+ }
  Future<void> save()async{await LocalStore.saveMatch({'title':'${batCtl.text} vs ${bowlCtl.text}','overs':overs,'batting':batCtl.text,'bowling':bowlCtl.text,'runs':runs,'wickets':wickets,'deliveryCount':legal,'balls':jsonEncode(balls.map((e)=>e.toJson()).toList()),'created':DateTime.now().toIso8601String()});if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Match saved on this device')));}
  Future<void> record()async{try{final cams=await availableCameras();if(!mounted)return;if(cams.isEmpty)throw Exception('No camera found');final path=await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>RecordPage(camera:cams.first)));if(!mounted)return;if(path!=null)setState(()=>videoPath=path);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Camera unavailable: $e')));}}
  void replay() {if(videoPath==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Record a replay clip first.')));return;}Navigator.push(context,MaterialPageRoute(builder:(_)=>VideoPage(path:videoPath!)));}
@@ -742,9 +827,9 @@ class _MatchPageState extends State<MatchPage>{
     Text('Players on the field',style:Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),
     DropdownButtonFormField<String>(initialValue:battingTeamPlayers.contains(openingStriker)?openingStriker:null,decoration:const InputDecoration(labelText:'Opening batsman 1 / striker'),items:battingTeamPlayers.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:balls.isNotEmpty?null:(v){if(v!=null)setState(() { openingStriker=v; striker=v; });}),
     DropdownButtonFormField<String>(initialValue:battingTeamPlayers.contains(openingNon)?openingNon:null,decoration:const InputDecoration(labelText:'Opening batsman 2 / non-striker'),items:battingTeamPlayers.where((v)=>v!=openingStriker).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:balls.isNotEmpty?null:(v){if(v!=null)setState(() { openingNon=v; non=v; });}),
-    DropdownButtonFormField<String>(initialValue:bowlingTeamPlayers.contains(bowler)?bowler:null,decoration:const InputDecoration(labelText:'Opening bowler'),items:bowlingTeamPlayers.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)setState(()=>bowler=v);})
+    DropdownButtonFormField<String>(initialValue:bowlingTeamPlayers.contains(bowler)?bowler:null,decoration:const InputDecoration(labelText:'Current bowler'),items:bowlingTeamPlayers.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)setState(()=>bowler=v);})
   ] else const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('Assign YES voters to both event teams to load the player selectors.')),
-  Card(color:Theme.of(c).colorScheme.primaryContainer,child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${batCtl.text}  •  ${bowlCtl.text}',style:TextStyle(color:Theme.of(c).colorScheme.onPrimaryContainer,fontWeight:FontWeight.w700)),const SizedBox(height:5),Text('$runs / $wickets',style:Theme.of(c).textTheme.displayMedium?.copyWith(color:Theme.of(c).colorScheme.onPrimaryContainer,fontWeight:FontWeight.bold)),Text('$overText overs   •   Extras $extras',style:TextStyle(color:Theme.of(c).colorScheme.onPrimaryContainer)),const SizedBox(height:12),Row(children:[batterTile(c,striker,strikerRuns,strikerBalls,true),const SizedBox(width:8),batterTile(c,non,nonRuns,nonBalls,false)]),const SizedBox(height:10),Text('Bowling team: ${bowlCtl.text}  •  Bowler: $bowler',style:TextStyle(color:Theme.of(c).colorScheme.onPrimaryContainer))]))),
+  Card(color:Theme.of(c).colorScheme.primaryContainer,child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${batCtl.text}  •  ${bowlCtl.text}',style:TextStyle(color:Theme.of(c).colorScheme.onPrimaryContainer,fontWeight:FontWeight.w700)),const SizedBox(height:5),Text('$runs / $wickets',style:Theme.of(c).textTheme.displayMedium?.copyWith(color:Theme.of(c).colorScheme.onPrimaryContainer,fontWeight:FontWeight.bold)),Text('$overText overs   •   Extras $extras',style:TextStyle(color:Theme.of(c).colorScheme.onPrimaryContainer)),const SizedBox(height:12),Row(children:[batterTile(c,striker,strikerRuns,strikerBalls,true),const SizedBox(width:8),batterTile(c,non,nonRuns,nonBalls,false)]),const SizedBox(height:6),Text('At the crease: $striker (on strike)  •  $non (non-striker)',style:TextStyle(color:Theme.of(c).colorScheme.onPrimaryContainer,fontWeight:FontWeight.w600)),const SizedBox(height:10),Text('Bowling team: ${bowlCtl.text}  •  Current bowler: $bowler',style:TextStyle(color:Theme.of(c).colorScheme.onPrimaryContainer))]))),
   overTracker(c),
   const SizedBox(height:8),Text('Runs',style:Theme.of(c).textTheme.titleMedium),
   GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:3,childAspectRatio:2.1,children:[0,1,2,3,4,6].map((v)=>Padding(padding:const EdgeInsets.all(4),child:scoreButton('$v run${v==1?'':'s'}',()=>add('$v','run',v,0,1,0)))).toList()),
@@ -755,7 +840,7 @@ class _MatchPageState extends State<MatchPage>{
    Padding(padding:const EdgeInsets.all(4),child:scoreButton('No ball (0 runs)',()=>add('Nb','no-ball',0,0,0,0))),
    Padding(padding:const EdgeInsets.all(4),child:scoreButton('Bye +1',()=>add('B','bye',0,1,1,0))),
    Padding(padding:const EdgeInsets.all(4),child:scoreButton('Leg bye +1',()=>add('Lb','leg-bye',0,1,1,0))),
-   Padding(padding:const EdgeInsets.all(4),child:scoreButton('WICKET',()=>add('W','wicket',0,0,1,1))),
+   Padding(padding:const EdgeInsets.all(4),child:scoreButton('WICKET • Select type',wicketDialog)),
    Padding(padding:const EdgeInsets.all(4),child:scoreButton('Penalty +5',()=>add('P','penalty',0,5,0,0))),
   ]),
   Row(children:[Expanded(child:OutlinedButton.icon(onPressed:undo,icon:const Icon(Icons.undo),label:const Text('Undo ball'))),const SizedBox(width:8),Expanded(child:FilledButton.icon(onPressed:save,icon:const Icon(Icons.save),label:const Text('Save match')))]),
