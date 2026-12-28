@@ -20,6 +20,9 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -34,9 +37,28 @@ jobs:
       - name: Analyze code
         run: flutter analyze lib
 
-      - name: Build APK (skip crashing third-party lint task)
+      - name: Build APK (retry transient Maven Central rate limits)
         working-directory: android
-        run: ./gradlew app:assembleRelease -x :image_picker_android:lintVitalAnalyzeRelease
+        shell: bash
+        run: |
+          set +e
+          for attempt in 1 2 3; do
+            echo "APK build attempt ${attempt}/3"
+            ./gradlew app:assembleRelease \
+              -x :image_picker_android:lintVitalAnalyzeRelease \
+              --no-daemon --max-workers=2
+            result=$?
+            if [ "$result" -eq 0 ]; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              wait_seconds=$((attempt * 30))
+              echo "Build failed (possibly temporary HTTP 429). Retrying in ${wait_seconds}s..."
+              sleep "$wait_seconds"
+            fi
+          done
+          echo "APK build failed after 3 attempts."
+          exit "$result"
 
       - name: Collect generated APK
         shell: bash
