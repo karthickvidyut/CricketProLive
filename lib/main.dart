@@ -882,8 +882,11 @@ class _MatchPageState extends State<MatchPage>{
     final dismissed=d.dismissedBatter??facedBy;
     final replacement=d.incomingBatter;
     if(replacement!=null && replacement.isNotEmpty){
-     if(dismissed==current)current=replacement;
-     else if(dismissed==other)other=replacement;
+     if (dismissed == current) {
+      current = replacement;
+     } else if (dismissed == other) {
+      other = replacement;
+     }
     }
    }
    // Strike changes at the end of every completed six-legal-ball over.
