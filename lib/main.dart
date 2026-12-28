@@ -48,7 +48,7 @@ class CricketProCloud {
 
   static Future<void> initialize() async {
     if (!configured) return;
-    await Supabase.initialize(url: projectUrl, anonKey: publishableKey);
+    await Supabase.initialize(url: projectUrl, publishableKey: publishableKey);
     initialized = true;
   }
 
@@ -701,11 +701,17 @@ class _RegistrationPageState extends State<RegistrationPage> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     }
   } on AuthException catch (error) {
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Cloud account: ${error.message}')));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Cloud account: ${error.message}')),
+      );
+    }
   } catch (error) {
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Registration could not be completed: $error')));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Registration could not be completed: $error')),
+      );
+    }
   }
  }
 
@@ -737,11 +743,19 @@ class _RegistrationPageState extends State<RegistrationPage> {
       );
     }
     password.clear();
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('Signed in. Player profile is synchronised with Supabase.')));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Signed in. Player profile is synchronised with Supabase.'),
+        ),
+      );
+    }
   } on AuthException catch (error) {
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Sign-in failed: ${error.message}')));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Sign-in failed: ${error.message}')),
+      );
+    }
   }
  }
 
