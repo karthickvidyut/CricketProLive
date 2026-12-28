@@ -282,9 +282,15 @@ class _EventsPageState extends State<EventsPage> {
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Create'))],
     )));
+    if (!mounted) {
+      title.dispose();
+      ground.dispose();
+      return;
+    }
     if(ok==true && title.text.trim().isNotEmpty && ground.text.trim().isNotEmpty){
-      await LocalStore.addEvent({'title':title.text.trim(),'ground':ground.text.trim(),'eventDate':'${date.year.toString().padLeft(4,'0')}-${date.month.toString().padLeft(2,'0')}-${date.day.toString().padLeft(2,'0')}','eventTime':time.format(context),'team1Name':'Team 1','team2Name':'Team 2','created':DateTime.now().toIso8601String()});
-      await refresh();
+      final eventTime = '${time.hour.toString().padLeft(2,'0')}:${time.minute.toString().padLeft(2,'0')}';
+      await LocalStore.addEvent({'title':title.text.trim(),'ground':ground.text.trim(),'eventDate':'${date.year.toString().padLeft(4,'0')}-${date.month.toString().padLeft(2,'0')}-${date.day.toString().padLeft(2,'0')}','eventTime':eventTime,'team1Name':'Team 1','team2Name':'Team 2','created':DateTime.now().toIso8601String()});
+      if (mounted) await refresh();
     }
     title.dispose(); ground.dispose();
   }
