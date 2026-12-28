@@ -1721,7 +1721,7 @@ class _MatchPageState extends State<MatchPage>{
                         initialValue:battingTeamName,
                         isExpanded:true,
                         decoration:const InputDecoration(labelText:'Batting team',isDense:true),
-                        items:[battingTeamName,bowlingTeamName].toSet().map((name)=>DropdownMenuItem(value:name,child:Text(name,overflow:TextOverflow.ellipsis))).toList(),
+                        items:{battingTeamName,bowlingTeamName}.map((name)=>DropdownMenuItem(value:name,child:Text(name,overflow:TextOverflow.ellipsis))).toList(),
                         onChanged:(value){if(value!=null)changeBattingTeam(value);},
                       ),
                       DropdownButtonFormField<String>(
@@ -1729,7 +1729,7 @@ class _MatchPageState extends State<MatchPage>{
                         initialValue:bowlingTeamName,
                         isExpanded:true,
                         decoration:const InputDecoration(labelText:'Bowling team',isDense:true),
-                        items:[battingTeamName,bowlingTeamName].toSet().map((name)=>DropdownMenuItem(value:name,child:Text(name,overflow:TextOverflow.ellipsis))).toList(),
+                        items:{battingTeamName,bowlingTeamName}.map((name)=>DropdownMenuItem(value:name,child:Text(name,overflow:TextOverflow.ellipsis))).toList(),
                         onChanged:(value){if(value!=null)changeBowlingTeam(value);},
                       ),
                     ],
@@ -1933,7 +1933,7 @@ class _MatchPageState extends State<MatchPage>{
                     rolePlayerCard(
                       role:'CURRENT BOWLER',player:bowler,
                       options:bowlingTeamPlayers,
-                      detail:(_bowlingFigures(bowler)['overs']).toString()+' ov  •  '+ '${_bowlingFigures(bowler)['wickets']}/${_bowlingFigures(bowler)['runs']}',
+                      detail:"${_bowlingFigures(bowler)['overs']} ov  •  ${_bowlingFigures(bowler)['wickets']}/${_bowlingFigures(bowler)['runs']}",
                       accent:const Color(0xffffc66b),
                       onSelected:(v){setState(()=>bowler=v);_persistActiveMatch();},
                     ),
