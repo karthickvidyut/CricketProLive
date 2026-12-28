@@ -443,13 +443,87 @@ class _RegistrationPageState extends State<RegistrationPage> {
   if(first.text.trim().isEmpty||last.text.trim().isEmpty||!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.text.trim())){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('First name, last name and valid email are required.')));return;}
   try{await LocalStore.addProfile({'firstName':first.text.trim(),'lastName':last.text.trim(),'email':email.text.trim().toLowerCase(),'phone':phone.text.trim().isEmpty?null:phone.text.trim(),'photoPath':photo,'preferredGround':ground.text.trim().isEmpty?null:ground.text.trim(),'created':DateTime.now().toIso8601String()});first.clear();last.clear();email.clear();phone.clear();ground.clear();setState(()=>photo=null);await load();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Player profile saved locally.')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('This email is already registered on this device.')));}
  }
- Future<void> editProfile(Map<String,Object?> row)async{
-  final f=TextEditingController(text:(row['firstName']??'').toString()),l=TextEditingController(text:(row['lastName']??'').toString()),e=TextEditingController(text:(row['email']??'').toString()),ph=TextEditingController(text:(row['phone']??'').toString()),g=TextEditingController(text:(row['preferredGround']??'').toString());
-  String? path=row['photoPath'] as String?;
-  final result=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(title:const Text('Update player profile'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[GestureDetector(onTap:()async{final x=await _pickPhoto();if(x!=null)refresh(()=>path=x);},child:CircleAvatar(radius:35,backgroundImage:path!=null&&File(path).existsSync()?FileImage(File(path)):null,child:path==null?const Icon(Icons.add_a_photo):null)),const SizedBox(height:12),TextField(controller:f,decoration:const InputDecoration(labelText:'First name *')),TextField(controller:l,decoration:const InputDecoration(labelText:'Last name *')),TextField(controller:e,decoration:const InputDecoration(labelText:'Email *')),TextField(controller:ph,decoration:const InputDecoration(labelText:'Phone (optional)')),TextField(controller:g,decoration:const InputDecoration(labelText:'Preferred ground (optional)'))])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save changes'))]));
-  if(result==true){if(f.text.trim().isEmpty||l.text.trim().isEmpty||!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e.text.trim())){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a valid name and email.')));}else{try{await LocalStore.updateProfile(row['id'] as int,{'firstName':f.text.trim(),'lastName':l.text.trim(),'email':e.text.trim().toLowerCase(),'phone':ph.text.trim().isEmpty?null:ph.text.trim(),'preferredGround':g.text.trim().isEmpty?null:g.text.trim(),'photoPath':path});await load();}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Could not update profile. Check whether the email is already used.')));}}}
-  f.dispose();l.dispose();e.dispose();ph.dispose();g.dispose();
+ Future<void> editProfile(Map<String,Object?> row) async {
+  final f = TextEditingController(text: (row['firstName'] ?? '').toString());
+  final l = TextEditingController(text: (row['lastName'] ?? '').toString());
+  final e = TextEditingController(text: (row['email'] ?? '').toString());
+  final ph = TextEditingController(text: (row['phone'] ?? '').toString());
+  final g = TextEditingController(text: (row['preferredGround'] ?? '').toString());
+  String? path = row['photoPath'] as String?;
+
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, refresh) => AlertDialog(
+        title: const Text('Update player profile'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GestureDetector(
+                onTap: () async {
+                  final picked = await _pickPhoto();
+                  if (picked != null) refresh(() => path = picked);
+                },
+                child: CircleAvatar(
+                  radius: 35,
+                  backgroundImage: path != null && File(path!).existsSync()
+                      ? FileImage(File(path!))
+                      : null,
+                  child: path == null ? const Icon(Icons.add_a_photo) : null,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(controller: f, decoration: const InputDecoration(labelText: 'First name *')),
+              TextField(controller: l, decoration: const InputDecoration(labelText: 'Last name *')),
+              TextField(controller: e, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email *')),
+              TextField(controller: ph, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone (optional)')),
+              TextField(controller: g, decoration: const InputDecoration(labelText: 'Preferred ground (optional)')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save changes')),
+        ],
+      ),
+    ),
+  );
+
+  if (result == true && mounted) {
+    final validEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e.text.trim());
+    if (f.text.trim().isEmpty || l.text.trim().isEmpty || !validEmail) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a valid name and email.')),
+      );
+    } else {
+      try {
+        await LocalStore.updateProfile(row['id'] as int, {
+          'firstName': f.text.trim(),
+          'lastName': l.text.trim(),
+          'email': e.text.trim().toLowerCase(),
+          'phone': ph.text.trim().isEmpty ? null : ph.text.trim(),
+          'preferredGround': g.text.trim().isEmpty ? null : g.text.trim(),
+          'photoPath': path,
+        });
+        await load();
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not update profile. Check whether the email is already used.')),
+          );
+        }
+      }
+    }
+  }
+
+  f.dispose();
+  l.dispose();
+  e.dispose();
+  ph.dispose();
+  g.dispose();
  }
+
  Widget _field(TextEditingController ctl,String label,{TextInputType? type})=>Padding(padding:const EdgeInsets.only(bottom:9),child:TextField(controller:ctl,keyboardType:type,decoration:InputDecoration(labelText:label,isDense:true,prefixIcon:Icon(label.startsWith('Email')?Icons.alternate_email:label.startsWith('Phone')?Icons.phone_outlined:label.startsWith('Preferred')?Icons.place_outlined:Icons.person_outline,size:19))));
  @override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.all(15),children:[
   Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xff12365a),Color(0xff0b1c32)],begin:Alignment.topLeft,end:Alignment.bottomRight),borderRadius:BorderRadius.circular(23),border:Border.all(color:const Color(0xff328ac5))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -1297,7 +1371,60 @@ class _MatchPageState extends State<MatchPage>{
  }
 
  @override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.all(14),children:[
-  Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xff12365a),Color(0xff0b1c32)]),borderRadius:BorderRadius.circular(19),border:Border.all(color:const Color(0xff2688c7))),child:Row(children:[Container(width:40,height:40,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xff1b5c8c),border:Border.all(color:const Color(0xff59d7ff))),child:const Icon(Icons.sports_cricket,color:Color(0xff8ce8ff))),const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('CRICKETPRO LIVE',style:TextStyle(color:Color(0xff59d7ff),fontSize:9,fontWeight:FontWeight.w900,letterSpacing:1.3)),Text('Umpire scoring console',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))])),Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:const Color(0xff4b1428),borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0xffff6681))),child:const Row(children:[Icon(Icons.circle,color:Color(0xffff6681),size:7),SizedBox(width:5),Text('LIVE',style:TextStyle(color:Color(0xffffa0b0),fontSize:9,fontWeight:FontWeight.w900)))])),IconButton(tooltip:'Reload events',onPressed:loadMatchEvents,icon:const Icon(Icons.refresh))])),
+   Row(
+     children: [
+       Expanded(
+         child: Container(
+           padding: const EdgeInsets.all(13),
+           decoration: BoxDecoration(
+             gradient: const LinearGradient(colors: [Color(0xff12365a), Color(0xff0b1c32)]),
+             borderRadius: BorderRadius.circular(19),
+             border: Border.all(color: const Color(0xff2688c7)),
+           ),
+           child: Row(
+             children: [
+               Container(
+                 width: 40,
+                 height: 40,
+                 decoration: BoxDecoration(
+                   shape: BoxShape.circle,
+                   color: const Color(0xff1b5c8c),
+                   border: Border.all(color: const Color(0xff59d7ff)),
+                 ),
+                 child: const Icon(Icons.sports_cricket, color: Color(0xff8ce8ff)),
+               ),
+               const SizedBox(width: 10),
+               const Expanded(
+                 child: Column(
+                   crossAxisAlignment: CrossAxisAlignment.start,
+                   children: [
+                     Text('CRICKETPRO LIVE', style: TextStyle(color: Color(0xff59d7ff), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
+                     Text('Umpire scoring console', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                   ],
+                 ),
+               ),
+               Container(
+                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                 decoration: BoxDecoration(
+                   color: const Color(0xff4b1428),
+                   borderRadius: BorderRadius.circular(20),
+                   border: Border.all(color: const Color(0xffff6681)),
+                 ),
+                 child: const Row(
+                   children: [
+                     Icon(Icons.circle, color: Color(0xffff6681), size: 7),
+                     SizedBox(width: 5),
+                     Text('LIVE', style: TextStyle(color: Color(0xffffa0b0), fontSize: 9, fontWeight: FontWeight.w900)),
+                   ],
+                 ),
+               ),
+             ],
+           ),
+         ),
+       ),
+       IconButton(tooltip: 'Reload events', onPressed: loadMatchEvents, icon: const Icon(Icons.refresh)),
+     ],
+   ),
   const SizedBox(height:10),
   if(matchEvents.isNotEmpty) DropdownButtonFormField<int>(
     initialValue:selectedEventId,
