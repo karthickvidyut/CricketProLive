@@ -754,7 +754,7 @@ class _MatchPageState extends State<MatchPage>{
      openingNon=p1.length>1?p1[1]:'Batter 2';
      striker=openingStriker;non=openingNon;
      bowler=p2.isNotEmpty?p2[0]:'Bowler 1';
-     balls.clear();runs=0;wickets=0;legal=0;dismissedBatters.clear();
+     balls.clear();runs=0;wickets=0;legal=0;_lastBowlerPromptedOver=0;dismissedBatters.clear();
    });
  }
  void changeBattingTeam(String name){
@@ -773,6 +773,7 @@ class _MatchPageState extends State<MatchPage>{
      openingNon=battingTeamPlayers.length>1?battingTeamPlayers[1]:'Batter 2';
      striker=openingStriker;non=openingNon;
      bowler=bowlingTeamPlayers.isNotEmpty?bowlingTeamPlayers[0]:'Bowler 1';
+     _lastBowlerPromptedOver=0;
    });
  }
  void changeBowlingTeam(String name){
@@ -803,34 +804,92 @@ class _MatchPageState extends State<MatchPage>{
  int get extras=>balls.fold(0,(a,b)=>a+b.extra);
  String get overText=>'${legal~/6}.${legal%6}';
  void add(String label,String kind,int bat,int extra,int isLegal,int wicket){
-  setState(()=>balls.add(Delivery(label,kind,bat,extra,isLegal,wicket,bowlerName:bowler,batterName:striker)));
+  final delivery=Delivery(label,kind,bat,extra,isLegal,wicket,
+    bowlerName:bowler,batterName:striker);
+  setState(()=>balls.add(delivery));
   recalculate();
+  if(isLegal==1 && legal>0 && legal%6==0){
+   _maybePromptNextBowler();
+  }
  }
+
+ Future<void> _maybePromptNextBowler() async {
+  if(!mounted || legal==0 || legal%6!=0 || legal>=overs*6 || bowlingTeamPlayers.isEmpty)return;
+  // Avoid opening more than one next-bowler dialog for the same completed over.
+  final completedOver=legal~/6;
+  if(_lastBowlerPromptedOver>=completedOver)return;
+  _lastBowlerPromptedOver=completedOver;
+  final options=bowlingTeamPlayers.length>1
+    ? bowlingTeamPlayers.where((name)=>name!=bowler).toList()
+    : List<String>.from(bowlingTeamPlayers);
+  if(options.isEmpty)return;
+  String selected=options.first;
+  final next=await showDialog<String>(
+   context:context,
+   barrierDismissible:false,
+   builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
+    title:Text('Over $completedOver completed'),
+    content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+     const Text('Select the bowler for the next over.'),
+     const SizedBox(height:12),
+     DropdownButtonFormField<String>(
+      key:ValueKey('next-bowler-$completedOver'),
+      initialValue:selected,
+      decoration:const InputDecoration(labelText:'Next bowler'),
+      items:options.map((name)=>DropdownMenuItem(value:name,child:Text(name))).toList(),
+      onChanged:(value){if(value!=null)refresh(()=>selected=value);},
+     ),
+    ]),
+    actions:[
+     TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Choose later')),
+     FilledButton(onPressed:()=>Navigator.pop(ctx,selected),child:const Text('Start next over')),
+    ],
+   )),
+  );
+  if(!mounted)return;
+  if(next!=null){
+   setState(()=>bowler=next);
+   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('$next will bowl over ${completedOver+1}.')));
+  }
+ }
+
+ int _lastBowlerPromptedOver=0;
+
  void recalculate(){
   runs=0;wickets=0;legal=0;
   String current=openingStriker,other=openingNon;
-  final batterRuns=<String,int>{openingStriker:0,openingNon:0};
-  final batterBalls=<String,int>{openingStriker:0,openingNon:0};
+  final batterRuns=<String,int>{for(final p in battingTeamPlayers)p:0,openingStriker:0,openingNon:0};
+  final batterBalls=<String,int>{for(final p in battingTeamPlayers)p:0,openingStriker:0,openingNon:0};
   for(final d in balls){
-   runs+=d.bat+d.extra;wickets+=d.wicket;legal+=d.legal;
+   runs+=d.bat+d.extra;
+   wickets+=d.wicket;
+   legal+=d.legal;
+   final facedBy=d.batterName??current;
    if(d.kind!='wide'){
-    batterBalls[current]=(batterBalls[current]??0)+1;
-    batterRuns[current]=(batterRuns[current]??0)+d.bat;
+    batterBalls[facedBy]=(batterBalls[facedBy]??0)+1;
    }
-   final total=d.bat+d.extra;
-   if(d.kind!='wide' && total.isOdd){final t=current;current=other;other=t;}
-   if (d.wicket == 1) {
-    final dismissed = d.dismissedBatter ?? current;
-    final replacement = d.incomingBatter;
-    if (replacement != null && replacement.isNotEmpty) {
-      if (dismissed == current) {
-        current = replacement;
-      } else if (dismissed == other) {
-        other = replacement;
-      }
+   batterRuns[facedBy]=(batterRuns[facedBy]??0)+d.bat;
+
+   // Rotate strike for odd completed runs, excluding wides' penalty from
+   // batter-run rotation. The batter identity is stored on each delivery.
+   final batterTotal=d.bat + ((d.kind=='bye'||d.kind=='leg-bye')?d.extra:0);
+   if(batterTotal.isOdd){
+    final temp=current;current=other;other=temp;
+   }
+
+   // Replace the dismissed player at their end of the crease.
+   if(d.wicket==1){
+    final dismissed=d.dismissedBatter??facedBy;
+    final replacement=d.incomingBatter;
+    if(replacement!=null && replacement.isNotEmpty){
+     if(dismissed==current)current=replacement;
+     else if(dismissed==other)other=replacement;
     }
    }
-   if(d.legal==1 && legal%6==0){final t=current;current=other;other=t;}
+   // Strike changes at the end of every completed six-legal-ball over.
+   if(d.legal==1 && legal%6==0){
+    final temp=current;current=other;other=temp;
+   }
   }
   striker=current;non=other;
   strikerRuns=batterRuns[striker]??0;strikerBalls=batterBalls[striker]??0;
@@ -839,14 +898,47 @@ class _MatchPageState extends State<MatchPage>{
  }
  Widget overTracker(BuildContext c){
   final overDeliveries=<Delivery>[];
-  int seenLegal=0;
-  for(final d in balls.reversed){overDeliveries.insert(0,d);if(d.legal==1){seenLegal++;if(seenLegal==6)break;}}
+  final ballsInCurrentOver=legal%6;
+  if(ballsInCurrentOver>0){
+   int seenLegal=0;
+   for(final d in balls.reversed){
+    overDeliveries.insert(0,d);
+    if(d.legal==1)seenLegal++;
+    if(seenLegal>=ballsInCurrentOver)break;
+   }
+  }
   final legalCount=overDeliveries.where((d)=>d.legal==1).length;
-  return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-   Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('CURRENT OVER',style:Theme.of(c).textTheme.labelLarge?.copyWith(fontWeight:FontWeight.w800,letterSpacing:1)),Text('${6-legalCount} legal balls left',style:Theme.of(c).textTheme.labelMedium?.copyWith(color:Theme.of(c).colorScheme.primary,fontWeight:FontWeight.bold))]),
-   const SizedBox(height:12),
-   Row(children:List.generate(6,(i){final d=i<overDeliveries.length?overDeliveries[i]:null;final label=d==null?'':d.kind=='wide'?'Wd':d.kind=='no-ball'?'Nb':d.wicket==1?'W':d.bat==0&&d.extra==0?'•':'${d.bat+d.extra}';final color=d==null?Theme.of(c).colorScheme.outlineVariant:d.wicket==1?Colors.red:d.kind=='wide'||d.kind=='no-ball'?Colors.orange:Theme.of(c).colorScheme.primary;return Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:AspectRatio(aspectRatio:1,child:Container(decoration:BoxDecoration(shape:BoxShape.circle,color:d==null?Colors.transparent:color.withValues(alpha:.14),border:Border.all(color:color,width:1.5)),alignment:Alignment.center,child:Text(d==null?'${i+1}':label,style:TextStyle(fontWeight:FontWeight.w800,color:d==null?Theme.of(c).colorScheme.onSurfaceVariant:color,fontSize:13))))));})),
-   const SizedBox(height:7),Text('Legal balls: $legalCount / 6  •  Wide and no-ball do not use a ball slot',style:Theme.of(c).textTheme.bodySmall?.copyWith(color:Theme.of(c).colorScheme.onSurfaceVariant))
+  final currentOverNumber=(legal~/6)+1;
+  return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+    Text('OVER $currentOverNumber • CURRENT OVER',style:Theme.of(c).textTheme.labelLarge?.copyWith(fontWeight:FontWeight.w800,letterSpacing:1)),
+    Text('${6-legalCount} legal balls left',style:Theme.of(c).textTheme.labelMedium?.copyWith(color:Theme.of(c).colorScheme.primary,fontWeight:FontWeight.bold))
+   ]),
+   const SizedBox(height:10),
+   Wrap(
+    spacing:8,
+    runSpacing:8,
+    children:List.generate(6,(i){
+     final d=i<overDeliveries.length?overDeliveries[i]:null;
+     final label=d==null?'${i+1}':d.kind=='wide'?'Wd':d.kind=='no-ball'?'Nb':d.wicket==1?'W':d.bat==0&&d.extra==0?'•':'${d.bat+d.extra}';
+     final color=d==null?const Color(0xff456078):d.wicket==1?const Color(0xffff647c):d.kind=='wide'||d.kind=='no-ball'?const Color(0xffffbd66):const Color(0xff54d8b5);
+     return AnimatedContainer(
+      duration:const Duration(milliseconds:180),
+      width:42,height:42,
+      decoration:BoxDecoration(
+       shape:BoxShape.circle,
+       gradient:d==null?null:LinearGradient(colors:[color.withValues(alpha:.24),color.withValues(alpha:.10)],begin:Alignment.topLeft,end:Alignment.bottomRight),
+       color:d==null?const Color(0xff132b40):null,
+       border:Border.all(color:color,width:d==null?1:1.7),
+       boxShadow:d==null?null:[BoxShadow(color:color.withValues(alpha:.12),blurRadius:8,spreadRadius:1)],
+      ),
+      alignment:Alignment.center,
+      child:Text(label,style:TextStyle(fontWeight:FontWeight.w900,color:d==null?const Color(0xff8da4b8):color,fontSize:12)),
+     );
+    }),
+   ),
+   const SizedBox(height:7),
+   Text('Legal balls: $legalCount / 6  •  Wide and no-ball do not use a ball slot',style:Theme.of(c).textTheme.bodySmall?.copyWith(color:Theme.of(c).colorScheme.onSurfaceVariant))
   ])));
  }
  Widget batterTile(BuildContext c,String name,int score,int faced,bool onStrike){return Expanded(child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:onStrike?Theme.of(c).colorScheme.primaryContainer:Theme.of(c).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(16),border:onStrike?Border.all(color:Theme.of(c).colorScheme.primary):null),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[if(onStrike)const Icon(Icons.sports_cricket,size:15),if(onStrike)const SizedBox(width:4),Expanded(child:Text(name,style:const TextStyle(fontWeight:FontWeight.bold),overflow:TextOverflow.ellipsis))]),const SizedBox(height:6),Text('$score',style:Theme.of(c).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w900)),Text('$faced balls faced',style:Theme.of(c).textTheme.bodySmall)])));}
@@ -938,7 +1030,8 @@ class _MatchPageState extends State<MatchPage>{
     Wrap(spacing:6,runSpacing:5,children:[_smallStat('1s','${f['1s']}'),_smallStat('2s','${f['2s']}'),_smallStat('4s','${f['4s']}'),_smallStat('6s','${f['6s']}'),_smallStat('WD','${f['wd']}'),_smallStat('NB','${f['nb']}')]),
     if(bowlingTeamPlayers.isNotEmpty)Padding(padding:const EdgeInsets.only(top:10),child:DropdownButtonFormField<String>(
      key:ValueKey('current-bowler-$bowler-${balls.length}'),initialValue:bowlingTeamPlayers.contains(bowler)?bowler:null,
-     decoration:const InputDecoration(labelText:'Change current bowler',isDense:true),
+     isExpanded:true,
+     decoration:InputDecoration(labelText:'Change current bowler',isDense:true,filled:true,fillColor:const Color(0xff142d43),contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:10),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:const BorderSide(color:Color(0xff42627a))),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:const BorderSide(color:Color(0xff42627a)))), 
      items:bowlingTeamPlayers.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
      onChanged:(v){if(v!=null)setState(()=>bowler=v);},
     )),
@@ -1010,6 +1103,7 @@ class _MatchPageState extends State<MatchPage>{
       batterName: result['dismissed']));
   });
   recalculate();
+  if(legal>0 && legal%6==0) _maybePromptNextBowler();
   if (mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('${result['dismissed']} out (${result['type']}). ${result['incoming']} comes to the crease.')),
@@ -1084,9 +1178,27 @@ class _MatchPageState extends State<MatchPage>{
   Row(children:[const Text('Overs'),const SizedBox(width:12),DropdownButton<int>(value:overs,items:[5,6,7,8,9,10].map((v)=>DropdownMenuItem(value:v,child:Text('$v'))).toList(),onChanged:(v)=>setState(()=>overs=v ?? overs)),const Spacer(),Text('Over $overText / $overs',style:const TextStyle(fontWeight:FontWeight.bold))]),
   if(battingTeamPlayers.isNotEmpty||bowlingTeamPlayers.isNotEmpty)...[
     Text('Players on the field',style:Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),
-    DropdownButtonFormField<String>(initialValue:battingTeamPlayers.contains(openingStriker)?openingStriker:null,decoration:const InputDecoration(labelText:'Opening batsman 1 / striker'),items:battingTeamPlayers.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:balls.isNotEmpty?null:(v){if(v!=null)setState(() { openingStriker=v; striker=v; });}),
-    DropdownButtonFormField<String>(initialValue:battingTeamPlayers.contains(openingNon)?openingNon:null,decoration:const InputDecoration(labelText:'Opening batsman 2 / non-striker'),items:battingTeamPlayers.where((v)=>v!=openingStriker).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:balls.isNotEmpty?null:(v){if(v!=null)setState(() { openingNon=v; non=v; });}),
-    DropdownButtonFormField<String>(initialValue:bowlingTeamPlayers.contains(bowler)?bowler:null,decoration:const InputDecoration(labelText:'Current bowler'),items:bowlingTeamPlayers.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)setState(()=>bowler=v);})
+    DropdownButtonFormField<String>(
+     key:ValueKey('opening-striker-$openingStriker-${balls.length}'),
+     initialValue:battingTeamPlayers.contains(openingStriker)?openingStriker:null,
+     isExpanded:true,
+     decoration:InputDecoration(labelText:'Striker',isDense:true,filled:true,fillColor:const Color(0xff132b40),contentPadding:const EdgeInsets.symmetric(horizontal:13,vertical:11),border:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:const BorderSide(color:Color(0xff31516a))),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:const BorderSide(color:Color(0xff31516a)))),
+     items:battingTeamPlayers.map((v)=>DropdownMenuItem(value:v,child:Text(v,overflow:TextOverflow.ellipsis))).toList(),
+     onChanged:balls.isNotEmpty?null:(v){if(v!=null)setState(() { openingStriker=v; striker=v; });}),
+    DropdownButtonFormField<String>(
+     key:ValueKey('opening-nonstriker-$openingNon-${balls.length}'),
+     initialValue:battingTeamPlayers.contains(openingNon)?openingNon:null,
+     isExpanded:true,
+     decoration:InputDecoration(labelText:'Non-striker',isDense:true,filled:true,fillColor:const Color(0xff132b40),contentPadding:const EdgeInsets.symmetric(horizontal:13,vertical:11),border:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:const BorderSide(color:Color(0xff31516a))),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:const BorderSide(color:Color(0xff31516a)))),
+     items:battingTeamPlayers.where((v)=>v!=openingStriker).map((v)=>DropdownMenuItem(value:v,child:Text(v,overflow:TextOverflow.ellipsis))).toList(),
+     onChanged:balls.isNotEmpty?null:(v){if(v!=null)setState(() { openingNon=v; non=v; });}),
+    DropdownButtonFormField<String>(
+     key:ValueKey('field-bowler-$bowler-${balls.length}'),
+     initialValue:bowlingTeamPlayers.contains(bowler)?bowler:null,
+     isExpanded:true,
+     decoration:InputDecoration(labelText:'Current bowler',isDense:true,filled:true,fillColor:const Color(0xff132b40),contentPadding:const EdgeInsets.symmetric(horizontal:13,vertical:11),border:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:const BorderSide(color:Color(0xff31516a))),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:const BorderSide(color:Color(0xff31516a)))),
+     items:bowlingTeamPlayers.map((v)=>DropdownMenuItem(value:v,child:Text(v,overflow:TextOverflow.ellipsis))).toList(),
+     onChanged:(v){if(v!=null)setState(()=>bowler=v);})
   ] else const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('Assign YES voters to both event teams to load the player selectors.')),
   Container(
    padding:const EdgeInsets.all(17),
