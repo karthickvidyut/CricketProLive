@@ -673,8 +673,11 @@ class _MatchPageState extends State<MatchPage>{
     final dismissed = d.dismissedBatter ?? current;
     final replacement = d.incomingBatter;
     if (replacement != null && replacement.isNotEmpty) {
-      if (dismissed == current) current = replacement;
-      else if (dismissed == other) other = replacement;
+      if (dismissed == current) {
+        current = replacement;
+      } else if (dismissed == other) {
+        other = replacement;
+      }
     }
    }
    if(d.legal==1 && legal%6==0){final t=current;current=other;other=t;}
