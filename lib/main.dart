@@ -22,9 +22,23 @@ class CricketProApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'CricketPro Live',
     debugShowCheckedModeBanner: false,
-    themeMode: ThemeMode.system,
-    theme: ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xff00a878),brightness:Brightness.light),scaffoldBackgroundColor:const Color(0xfff4f7f6),appBarTheme:const AppBarTheme(backgroundColor:Color(0xfff4f7f6),elevation:0)),
-    darkTheme: ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xff00d69a),brightness:Brightness.dark)),
+    themeMode: ThemeMode.dark,
+    theme: ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff00c98d), brightness: Brightness.light),
+      scaffoldBackgroundColor: const Color(0xfff3f7f8),
+      appBarTheme: const AppBarTheme(backgroundColor: Color(0xfff3f7f8), foregroundColor: Color(0xff10212b), elevation: 0),
+      cardTheme: CardThemeData(color: Colors.white, elevation: 1, margin: const EdgeInsets.symmetric(vertical: 6), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
+      inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: const Color(0xffedf3f3), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
+    ),
+    darkTheme: ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff00e0a0), brightness: Brightness.dark, surface: const Color(0xff101d2b)),
+      scaffoldBackgroundColor: const Color(0xff071321),
+      appBarTheme: const AppBarTheme(backgroundColor: Color(0xff071321), foregroundColor: Colors.white, elevation: 0),
+      cardTheme: CardThemeData(color: const Color(0xff122438), elevation: 2, margin: const EdgeInsets.symmetric(vertical: 6), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
+      inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: const Color(0xff1a3045), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
+    ),
     home: const HomePage(),
   );
 }
@@ -110,13 +124,14 @@ class _HomePageState extends State<HomePage> {
   int tab=0;
   @override Widget build(BuildContext context)=>Scaffold(
     appBar: AppBar(title: const Text('🏏 CricketPro Live'), actions:[IconButton(icon:const Icon(Icons.info_outline),onPressed:()=>showAboutDialog(context:context,applicationName:'CricketPro Live',children:[const Text('Offline cricket scorer with local video replay.')]))]),
-    body: IndexedStack(index:tab,children:[DashboardPage(onNavigate:(v)=>setState(()=>tab=v)),const TeamsPage(),const RegistrationPage(),const EventsPage(),const MatchPage(),const HistoryPage()]),
+    body: IndexedStack(index:tab,children:[DashboardPage(onNavigate:(v)=>setState(()=>tab=v)),const TeamsPage(),const RegistrationPage(),const EventsPage(),const MatchPage(),const AiCricketPage(),const HistoryPage()]),
     bottomNavigationBar: NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [
       NavigationDestination(icon:Icon(Icons.dashboard_outlined),selectedIcon:Icon(Icons.dashboard),label:'Home'),
       NavigationDestination(icon:Icon(Icons.groups_outlined),selectedIcon:Icon(Icons.groups),label:'Teams'),
       NavigationDestination(icon:Icon(Icons.person_add_alt_1_outlined),selectedIcon:Icon(Icons.person),label:'Players'),
       NavigationDestination(icon:Icon(Icons.event_available_outlined),selectedIcon:Icon(Icons.event),label:'Events'),
       NavigationDestination(icon:Icon(Icons.sports_cricket_outlined),selectedIcon:Icon(Icons.sports_cricket),label:'Scoring'),
+      NavigationDestination(icon:Icon(Icons.auto_awesome_outlined),selectedIcon:Icon(Icons.auto_awesome),label:'AI Coach'),
       NavigationDestination(icon:Icon(Icons.history),label:'History')]),
   );
 }
@@ -176,7 +191,8 @@ class _DashboardPageState extends State<DashboardPage> {
    Card(child:ListTile(onTap:()=>widget.onNavigate(1),leading:const Icon(Icons.groups,color:Color(0xff167cba)),title:const Text('Registered players'),subtitle:const Text('View registered player profiles'))),
    Card(child:ListTile(onTap:()=>widget.onNavigate(2),leading:const Icon(Icons.person_add_alt_1,color:Color(0xff00a878)),title:const Text('Player registration'),subtitle:const Text('Register player profile, email and optional photo'))),
    Card(child:ListTile(onTap:()=>widget.onNavigate(4),leading:const Icon(Icons.scoreboard,color:Color(0xff00a878)),title:const Text('Live scoring / Umpire'),subtitle:const Text('Open umpire scoring screen and match controls'))),
-   Card(child:ListTile(onTap:()=>widget.onNavigate(4),leading:const Icon(Icons.video_library,color:Color(0xff9b65cf)),title:const Text('Recording & DRS'),subtitle:const Text('Open match screen for recording, replay and DRS')))
+   Card(child:ListTile(onTap:()=>widget.onNavigate(4),leading:const Icon(Icons.video_library,color:Color(0xff9b65cf)),title:const Text('Recording & DRS'),subtitle:const Text('Open match screen for recording, replay and DRS'))),
+   Card(child:ListTile(onTap:()=>widget.onNavigate(5),leading:const Icon(Icons.auto_awesome,color:Color(0xff00c98d)),title:const Text('AI Cricket Coach'),subtitle:const Text('Match insights, player form and smart commentary')))
   ]);
  }
 }
@@ -337,6 +353,23 @@ class _EventsPageState extends State<EventsPage> {
   }
 }
 
+String _displayEventDate(String raw) {
+  final parsed = DateTime.tryParse(raw);
+  if (parsed == null) return raw;
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return '${months[parsed.month - 1]} ${parsed.day}, ${parsed.year}';
+}
+
+String _displayEventTime(String raw) {
+  final parts = raw.split(':');
+  if (parts.length != 2) return raw;
+  final hour = int.tryParse(parts[0]);
+  final minute = int.tryParse(parts[1]);
+  if (hour == null || minute == null) return raw;
+  final h = hour % 12 == 0 ? 12 : hour % 12;
+  return '$h:${minute.toString().padLeft(2, '0')} ${hour >= 12 ? 'PM' : 'AM'}';
+}
+
 class EventCard extends StatefulWidget {
   final Map<String,Object?> event;
   final List<Map<String,Object?>> players;
@@ -474,7 +507,26 @@ class _EventCardState extends State<EventCard> {
       Text('Teams: $team1  vs  $team2',style:Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight:FontWeight.w700)),
       const SizedBox(height:5),
       Row(children:[const Icon(Icons.location_on_outlined,size:17),const SizedBox(width:4),Expanded(child:Text(widget.event['ground'] as String)),IconButton(tooltip:'Local weather',icon:const Icon(Icons.cloud_outlined),onPressed:()async{final uri=Uri.parse('https://www.google.com/search?q=${Uri.encodeComponent('weather ${widget.event['ground']}')}');await launchUrl(uri,mode:LaunchMode.externalApplication);})]),
-      Text('Event date: $date  •  Start: $time',style:Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight:FontWeight.w600)),
+      Container(
+        margin: const EdgeInsets.only(top: 8, bottom: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(children: [
+          const Icon(Icons.calendar_month_outlined, size: 19),
+          const SizedBox(width: 8),
+          Expanded(child: Text(
+            date.isEmpty ? 'Date not set' : _displayEventDate(date),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          )),
+          const Icon(Icons.schedule, size: 18),
+          const SizedBox(width: 5),
+          Text(time.isEmpty ? 'Time not set' : _displayEventTime(time),
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+        ]),
+      ),
       const SizedBox(height:8),
       Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[Text('YES $yes',style:const TextStyle(color:Colors.green,fontWeight:FontWeight.bold)),Text('NO $no',style:const TextStyle(color:Colors.red,fontWeight:FontWeight.bold)),Text('Pending $pending')]),
       const Divider(),
@@ -741,6 +793,117 @@ double speed=1.0;
  Wrap(alignment:WrapAlignment.center,spacing:8,children:[0.25,0.5,0.75,1.0].map((v)=>ChoiceChip(label:Text('$v×'),selected:speed==v,onSelected:(_){setState(()=>speed=v);ctl!.setPlaybackSpeed(v);if(!ctl!.value.isPlaying)ctl!.play();})).toList()),
  const SizedBox(height:8),const Text('Slow playback does not create extra frames that were not captured by the camera.',textAlign:TextAlign.center)
  ]));}
+
+class AiCricketPage extends StatefulWidget {
+  const AiCricketPage({super.key});
+  @override State<AiCricketPage> createState() => _AiCricketPageState();
+}
+
+class _AiCricketPageState extends State<AiCricketPage> {
+  List<Map<String,Object?>> matches = [];
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    final rows = await LocalStore.matches();
+    if (mounted) setState(() { matches = rows; loading = false; });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final latest = matches.isEmpty ? null : matches.first;
+    return RefreshIndicator(
+      onRefresh: load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xff102d48), Color(0xff075e59), Color(0xff00a878)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(Icons.auto_awesome, color: Color(0xff73ffd1)),
+                  SizedBox(width: 8),
+                  Text('CRICKETPRO INTELLIGENCE', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+                ]),
+                SizedBox(height: 12),
+                Text('Your AI Cricket Coach', style: TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w900)),
+                SizedBox(height: 7),
+                Text('Understand match momentum, player form and key moments from your scorecard.', style: TextStyle(color: Colors.white70)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text('Intelligence tools', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+          Card(child: ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.insights)),
+            title: const Text('Match momentum'),
+            subtitle: const Text('Review scoring rate, wickets and over-by-over progress.'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showInsight(context, 'Match momentum', latest == null
+              ? 'Save a match scorecard to generate a momentum summary.'
+              : 'Latest saved match: ${latest['batting']} scored ${latest['runs']}/${latest['wickets']} in ${latest['deliveryCount'] ?? 0} recorded deliveries. This is a scorecard summary, not a trained prediction.'),
+          )),
+          Card(child: ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.groups_2_outlined)),
+            title: const Text('Player performance'),
+            subtitle: const Text('Review player participation and saved match results.'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showInsight(context, 'Player performance', 'Player-level analytics will be available when player scorecards are linked to saved matches.'),
+          )),
+          Card(child: ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.record_voice_over_outlined)),
+            title: const Text('Smart commentary'),
+            subtitle: const Text('Generate context-aware commentary from each delivery.'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showInsight(context, 'Smart commentary', 'Ball-by-ball commentary is currently generated from scoring events. Connecting a cloud AI model will enable richer contextual commentary.'),
+          )),
+          Card(child: ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.query_stats)),
+            title: const Text('Win probability'),
+            subtitle: const Text('A future calibrated forecast using match state and player data.'),
+            trailing: const Icon(Icons.lock_outline),
+            onTap: () => _showInsight(context, 'Win probability', 'A reliable win-probability model needs historical match data and model calibration. No prediction is being fabricated in this offline build.'),
+          )),
+          const SizedBox(height: 12),
+          Card(
+            color: Theme.of(context).colorScheme.secondaryContainer,
+            child: const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Offline AI preview: these tools currently provide scorecard-based summaries and feature previews. A real generative AI coach and trained prediction service require a configured cloud AI API.'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showInsight(BuildContext context, String title, String body) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+      ),
+    );
+  }
+}
+
 class HistoryPage extends StatefulWidget{const HistoryPage({super.key});@override State<HistoryPage> createState()=>_HistoryPageState();}
 class _HistoryPageState extends State<HistoryPage>{List<Map<String,Object?>> rows=[];@override void initState(){super.initState();load();}Future<void> load()async{rows=await LocalStore.matches();if(mounted)setState((){});}
 @override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.all(12),children:[Text('Saved matches',style:Theme.of(c).textTheme.headlineSmall),const SizedBox(height:8),if(rows.isEmpty)const Text('No saved matches yet.') ,...rows.map((m)=>Card(child:ListTile(leading:const Icon(Icons.sports_cricket),title:Text(m['title'] as String),subtitle:Text('${m['runs']}/${m['wickets']} • ${m['deliveryCount']} deliveries • ${m['created']}'))))]);}
