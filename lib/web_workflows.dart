@@ -289,6 +289,11 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
 
   Future<void> _refreshBalls() async {
     try {
+      if (_innings != null) {
+        final latest = await _db.from('innings').select()
+          .eq('id', _innings!['id']).maybeSingle();
+        if (latest != null) _innings = Map<String, dynamic>.from(latest);
+      }
       final rows = await _db.from('ball_events').select()
         .eq('match_id', _matchId).eq('innings_id', _innings?['id'])
         .order('sequence_no', ascending: false).limit(30);
