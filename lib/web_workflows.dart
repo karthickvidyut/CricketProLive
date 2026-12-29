@@ -4,7 +4,6 @@ import 'package:video_player/video_player.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _cyan = Color(0xff59d7ff);
-const _panel = Color(0xff10223a);
 
 SupabaseClient get _db => Supabase.instance.client;
 String get _uid => _db.auth.currentUser!.id;
@@ -568,7 +567,8 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
           _nonStrikerId = other.isEmpty ? null : other.first['id'].toString();
         }
         if (_bowlerId == null || !ids.contains(_bowlerId) || _players.where((p) => p['id'].toString() == _bowlerId && p['is_active'] == true).isEmpty) { final active = _players.where((p) => p['is_active'] == true).toList(); _bowlerId = active.length > 2 ? active.last['id'].toString() : null; }
-      });
+        });
+      }
     } catch (_) {}
   }
 
