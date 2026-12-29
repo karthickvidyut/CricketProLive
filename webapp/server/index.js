@@ -18,12 +18,13 @@ const initial={
  players:[],
  teams:[{id:'A',name:'Team A',playerIds:[],captainId:null},{id:'B',name:'Team B',playerIds:[],captainId:null}],
  votes:[],
+ awards:{manOfMatch:null,manOfSeries:null,todayPerformer:null},
  match:{status:'Not started',innings:1,battingTeam:'A',score:0,wickets:0,legalBalls:0,balls:[],strikerId:null,nonStrikerId:null,bowlerId:null,review:null},
  undoStack:[]
 };
 let db=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):initial;
 db.event={...initial.event,...db.event};
-db.players ||= []; db.votes ||= []; db.teams ||= initial.teams;
+db.players ||= []; db.votes ||= []; db.teams ||= initial.teams; db.awards ||= initial.awards;
 db.match={...initial.match,...db.match,balls:db.match?.balls||[]};
 db.undoStack ||= [];
 const save=()=>fs.writeFileSync(file,JSON.stringify(db,null,2));
@@ -64,6 +65,28 @@ app.post('/api/team/assign',(q,s)=>{
  const t=db.teams.find(x=>x.id===teamId);
  if(t)t.playerIds.push(playerId);
  publish();s.json(db.teams);
+});
+app.post('/api/team/swap',(q,s)=>{
+ const {playerId,teamId}=q.body;
+ if(!player(playerId))return bad(s,404,'Player not found');
+ const target=db.teams.find(t=>t.id===teamId);
+ if(!target)return bad(s,404,'Target team not found');
+ db.teams.forEach(t=>t.playerIds=t.playerIds.filter(id=>id!==playerId));
+ target.playerIds.push(playerId);publish();s.json(db.teams);
+});
+app.post('/api/team/reshuffle',(q,s)=>{
+ const voted=[...new Set(db.votes.map(v=>v.playerId))].filter(id=>player(id));
+ if(!voted.length)return bad(s,400,'No voted players to allocate');
+ db.teams.forEach(t=>t.playerIds=[]);
+ voted.sort((a,b)=>db.votes.filter(v=>v.playerId===b).length-db.votes.filter(v=>v.playerId===a).length);
+ voted.forEach((id,index)=>db.teams[index%2].playerIds.push(id));
+ publish();s.json(db.teams);
+});
+app.post('/api/awards',(q,s)=>{
+ const {manOfMatch,manOfSeries,todayPerformer}=q.body||{};
+ for(const id of [manOfMatch,manOfSeries,todayPerformer])if(id&&!player(id))return bad(s,400,'Award recipient not found');
+ db.awards={manOfMatch:manOfMatch||null,manOfSeries:manOfSeries||null,todayPerformer:todayPerformer||null};
+ publish();s.json(db.awards);
 });
 app.post('/api/team/captain',(q,s)=>{
  const t=db.teams.find(x=>x.id===q.body.teamId);
