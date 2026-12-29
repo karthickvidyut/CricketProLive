@@ -203,7 +203,7 @@ class _WebEventsPageState extends State<WebEventsPage> {
         if (!mounted) return;
         final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(_date));
         if (t != null) setState(() => _date = DateTime(_date.year, _date.month, _date.day, t.hour, t.minute));
-      }, icon: const Icon(Icons.calendar_month), label: Text('Date & time: ${_date.toLocal()}')),
+      }, icon: const Icon(Icons.calendar_month), label: Text('Date & time: ${MaterialLocalizations.of(context).formatMediumDate(_date)} • ${TimeOfDay.fromDateTime(_date).format(context)}')),
       const SizedBox(height: 10),
       FilledButton(onPressed: _busy ? null : _create, child: Text(_busy ? 'Creating…' : 'Create event')),
     ]),
@@ -336,12 +336,12 @@ class _Workspace extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(child: ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 850),
-    child: ListView(padding: const EdgeInsets.all(22), children: [
+    child: ListView(padding: const EdgeInsets.fromLTRB(16, 20, 16, 24), children: [
       Text(title, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
       const SizedBox(height: 5),
       Text(subtitle, style: const TextStyle(color: Color(0xffa9bdca))),
       const SizedBox(height: 18),
-      Card(child: Padding(padding: const EdgeInsets.all(18), child: action)),
+      Card(child: Padding(padding: const EdgeInsets.all(15), child: action)),
       if (message != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(message!, style: const TextStyle(color: _cyan))),
       const SizedBox(height: 18),
       Text('Your workspace', style: Theme.of(context).textTheme.titleLarge),
