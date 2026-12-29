@@ -440,6 +440,23 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
             Text('$legalBalls legal balls', style: const TextStyle(color: Color(0xff8fa8b8))),
           ]))),
           const SizedBox(height: 16),
+          const Text('MATCH ROSTER & PLAYER ATTRIBUTION', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: TextField(controller: _newPlayer, decoration: const InputDecoration(labelText: 'Add player name'))),
+            const SizedBox(width: 8),
+            FilledButton(onPressed: _addPlayer, child: const Text('Add player')),
+          ]),
+          const SizedBox(height: 10),
+          _playerPicker('Striker', _strikerId, (v) => setState(() => _strikerId = v), exclude: _nonStrikerId),
+          const SizedBox(height: 8),
+          _playerPicker('Non-striker', _nonStrikerId, (v) => setState(() => _nonStrikerId = v), exclude: _strikerId),
+          const SizedBox(height: 8),
+          _playerPicker('Bowler', _bowlerId, (v) => setState(() => _bowlerId = v)),
+          const SizedBox(height: 8),
+          Text('On strike: ${_playerName(_strikerId)}   •   At non-striker end: ${_playerName(_nonStrikerId)}',
+            style: const TextStyle(color: Color(0xffb7cbd8))),
+          const SizedBox(height: 16),
           const Text('RECORD DELIVERY', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
           const SizedBox(height: 10),
           Wrap(spacing: 9, runSpacing: 9, children: [
@@ -453,6 +470,74 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
           if (_saving) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
           if (_notice != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_notice!, style: const TextStyle(color: _cyan))),
           const SizedBox(height: 20),
+          const Text('BATTING SCORECARD', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+          Card(child: Padding(padding: const EdgeInsets.all(10), child: Column(children: [
+            const Row(children: [
+              Expanded(flex: 3, child: Text('BATTER')),
+              Expanded(child: Text('R', textAlign: TextAlign.end)),
+              Expanded(child: Text('B', textAlign: TextAlign.end)),
+              Expanded(child: Text('4s', textAlign: TextAlign.end)),
+              Expanded(child: Text('6s', textAlign: TextAlign.end)),
+              Expanded(child: Text('SR', textAlign: TextAlign.end)),
+            ]),
+            const Divider(),
+            ..._players.map((p) {
+              final id = p['id'].toString();
+              int r = 0, balls = 0, fours = 0, sixes = 0;
+              for (final d in _balls.where((x) => x['striker_id']?.toString() == id)) {
+                final bat = (d['batter_runs'] as num?)?.toInt() ?? 0;
+                if (d['extra_type'] != 'wide') balls++;
+                r += bat; if (bat == 4) fours++; if (bat == 6) sixes++;
+              }
+              final sr = balls == 0 ? 0.0 : r * 100 / balls;
+              final dismissed = _balls.where((d) => d['dismissed_player_id']?.toString() == id);
+              final status = dismissed.isEmpty ? 'Not out' : 'Out • ${dismissed.last['dismissal_type'] ?? ''}';
+              return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
+                Expanded(flex: 3, child: Text('${p['display_name']}\n$status', style: const TextStyle(fontSize: 11))),
+                Expanded(child: Text('$r', textAlign: TextAlign.end)),
+                Expanded(child: Text('$balls', textAlign: TextAlign.end)),
+                Expanded(child: Text('$fours', textAlign: TextAlign.end)),
+                Expanded(child: Text('$sixes', textAlign: TextAlign.end)),
+                Expanded(child: Text(sr.toStringAsFixed(1), textAlign: TextAlign.end)),
+              ]));
+            }),
+          ]))),
+          const SizedBox(height: 14),
+          const Text('BOWLING FIGURES', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+          Card(child: Padding(padding: const EdgeInsets.all(10), child: Column(children: [
+            const Row(children: [
+              Expanded(flex: 3, child: Text('BOWLER')),
+              Expanded(child: Text('O', textAlign: TextAlign.end)),
+              Expanded(child: Text('R', textAlign: TextAlign.end)),
+              Expanded(child: Text('W', textAlign: TextAlign.end)),
+              Expanded(child: Text('Wd', textAlign: TextAlign.end)),
+              Expanded(child: Text('Nb', textAlign: TextAlign.end)),
+            ]),
+            const Divider(),
+            ..._players.map((p) {
+              final id = p['id'].toString();
+              int balls = 0, conceded = 0, wkts = 0, wides = 0, noBalls = 0;
+              for (final d in _balls.where((x) => x['bowler_id']?.toString() == id)) {
+                final type = d['extra_type'];
+                final bat = (d['batter_runs'] as num?)?.toInt() ?? 0;
+                final extra = (d['extra_runs'] as num?)?.toInt() ?? 0;
+                if (d['is_legal'] == true) balls++;
+                if (type == 'wide') { wides += extra; conceded += extra; }
+                else if (type == 'no_ball') { noBalls++; conceded += bat + extra; }
+                else if (type != 'bye' && type != 'leg_bye') { conceded += bat + extra; }
+                if (d['is_wicket'] == true && d['dismissal_type'] != 'run_out' && d['dismissal_type'] != 'retired_hurt') wkts++;
+              }
+              return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
+                Expanded(flex: 3, child: Text(p['display_name'].toString())),
+                Expanded(child: Text('${balls ~/ 6}.${balls % 6}', textAlign: TextAlign.end)),
+                Expanded(child: Text('$conceded', textAlign: TextAlign.end)),
+                Expanded(child: Text('$wkts', textAlign: TextAlign.end)),
+                Expanded(child: Text('$wides', textAlign: TextAlign.end)),
+                Expanded(child: Text('$noBalls', textAlign: TextAlign.end)),
+              ]));
+            }),
+          ]))),
+          const SizedBox(height: 14),
           const Text('RECENT DELIVERIES', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
           const SizedBox(height: 8),
           if (_balls.isEmpty) const Text('No deliveries recorded yet.'),
