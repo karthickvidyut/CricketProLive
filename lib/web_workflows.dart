@@ -240,14 +240,15 @@ class _WebMatchesPageState extends State<WebMatchesPage> {
   final _overs = TextEditingController(text: '7');
   bool _busy = false;
   String? _message, _teamA, _teamB;
-  List<Map<String, dynamic>> _teams = [];
+  List<Map<String, dynamic>> _teams = [], _events = [];
+  String? _eventId;
   @override
-  void initState() { super.initState(); _loadTeams(); }
+  void initState() { super.initState(); _loadTeams(); _loadEvents(); }
   Future<void> _loadTeams() async {
-    try {
-      final rows = await _db.from('teams').select().order('name');
-      if (mounted) setState(() => _teams = List<Map<String, dynamic>>.from(rows));
-    } catch (_) {}
+    try { final rows = await _db.from('teams').select().order('name'); if (mounted) setState(() => _teams = List<Map<String, dynamic>>.from(rows)); } catch (_) {}
+  }
+  Future<void> _loadEvents() async {
+    try { final rows = await _db.from('events').select('id,name').order('starts_at', ascending: false); if (mounted) setState(() => _events = List<Map<String, dynamic>>.from(rows)); } catch (_) {}
   }
   Future<List<Map<String, dynamic>>> _load() async =>
       List<Map<String, dynamic>>.from(await _db.from('matches').select().order('created_at', ascending: false));
@@ -260,7 +261,7 @@ class _WebMatchesPageState extends State<WebMatchesPage> {
     try {
       final row = await _db.from('matches').insert({
         'created_by': _uid, 'title': _title.text.trim(), 'overs_limit': overs,
-        'team_a_id': _teamA, 'team_b_id': _teamB,
+        'team_a_id': _teamA, 'team_b_id': _teamB, 'event_id': _eventId,
       }).select().single();
       await _db.from('match_devices').insert({
         'match_id': row['id'], 'user_id': _uid, 'device_role': 'umpire',
@@ -295,6 +296,8 @@ class _WebMatchesPageState extends State<WebMatchesPage> {
       DropdownButtonFormField<String>(value: _teamA, decoration: const InputDecoration(labelText: 'Batting team'), items: _teams.map((t) => DropdownMenuItem<String>(value: t['id'].toString(), child: Text(t['name'].toString()))).toList(), onChanged: (v) => setState(() => _teamA = v)),
       const SizedBox(height: 8),
       DropdownButtonFormField<String>(value: _teamB, decoration: const InputDecoration(labelText: 'Bowling team'), items: _teams.where((t) => t['id'].toString() != _teamA).map((t) => DropdownMenuItem<String>(value: t['id'].toString(), child: Text(t['name'].toString()))).toList(), onChanged: (v) => setState(() => _teamB = v)),
+      const SizedBox(height: 9),
+      DropdownButtonFormField<String>(value: _eventId, decoration: const InputDecoration(labelText: 'Event / series (optional)'), items: _events.map((e) => DropdownMenuItem<String>(value: e['id'].toString(), child: Text(e['name'].toString()))).toList(), onChanged: (v) => setState(() => _eventId = v)),
       const SizedBox(height: 9),
       FilledButton(onPressed: _busy ? null : _create, child: const Text('Create match')),
       const Divider(height: 28),
@@ -362,7 +365,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
   List<Map<String, dynamic>> _players = [];
   final _newPlayer = TextEditingController();
   String? _strikerId, _nonStrikerId, _bowlerId;
-  bool _awaitingIncoming = false;
+  bool _awaitingIncoming = false, _shuffling = false;
   bool _loading = true;
   bool _saving = false;
   String? _notice;
@@ -396,6 +399,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
       }
       _innings = Map<String, dynamic>.from(innings);
       await _syncTeamRoster();
+      await _shuffleVotedPlayers(silent: true);
       await _refreshBalls();
     } catch (e) {
       _notice = 'Could not open scoring: $e';
@@ -435,6 +439,83 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
       existing.add(id);
     }
     if (additions.isNotEmpty) await _db.from('match_players').insert(additions);
+  }
+
+  Future<void> _shuffleVotedPlayers({bool silent = false}) async {
+    final eventId = widget.match['event_id']?.toString();
+    final teamA = widget.match['team_a_id']?.toString();
+    final teamB = widget.match['team_b_id']?.toString();
+    if (eventId == null || teamA == null || teamB == null) {
+      if (!silent && mounted) setState(() => _notice = 'Link this match to an event and select two teams before reshuffling YES-voted players.');
+      return;
+    }
+    if (mounted) setState(() => _shuffling = true);
+    try {
+      final votes = await _db.from('event_votes').select('user_id').eq('event_id', eventId).eq('response', 'yes');
+      final ids = List<Map<String, dynamic>>.from(votes).map((v) => v['user_id'].toString()).toSet().toList();
+      if (ids.isEmpty) { if (mounted && !silent) setState(() => _notice = 'No YES-voted players found for this event.'); return; }
+      final profiles = await _db.from('profiles').select('id,first_name,last_name').inFilter('id', ids);
+      final existingRows = await _db.from('match_players').select('id,user_id,team_id').eq('match_id', _matchId);
+      final existing = List<Map<String, dynamic>>.from(existingRows);
+      var countA = existing.where((p) => p['team_id']?.toString() == teamA).length;
+      var countB = existing.where((p) => p['team_id']?.toString() == teamB).length;
+      final ordered = List<Map<String, dynamic>>.from(profiles)..sort((a,b) => ('${a['first_name']} ${a['last_name']}').compareTo('${b['first_name']} ${b['last_name']}'));
+      for (final p in ordered) {
+        final id = p['id'].toString();
+        final found = existing.where((x) => x['user_id']?.toString() == id);
+        final target = countA <= countB ? teamA : teamB;
+        if (found.isNotEmpty) {
+          await _db.from('match_players').update({'team_id': target, 'is_active': true}).eq('id', found.first['id']);
+        } else {
+          final name = '${p['first_name'] ?? ''} ${p['last_name'] ?? ''}'.trim();
+          await _db.from('match_players').insert({'match_id': _matchId, 'user_id': id, 'display_name': name.isEmpty ? 'Player' : name, 'team_id': target, 'playing_role': 'player', 'is_active': true});
+        }
+        if (target == teamA) { countA++; } else { countB++; }
+      }
+      await _refreshBalls();
+      if (mounted && !silent) setState(() => _notice = 'Re-shuffled ${ids.length} YES-voted players into balanced team sizes. Use team assignments below to swap manually.');
+    } catch (e) { if (mounted && !silent) setState(() => _notice = 'Could not reshuffle voted players: $e'); }
+    finally { if (mounted) setState(() => _shuffling = false); }
+  }
+
+  Future<void> _movePlayer(String playerId, String? teamId) async {
+    if (teamId == null) return;
+    try {
+      await _db.from('match_players').update({'team_id': teamId}).eq('id', playerId);
+      await _refreshBalls();
+      if (mounted) setState(() => _notice = 'Player moved to the selected team.');
+    } catch (e) { if (mounted) setState(() => _notice = 'Could not move player: $e'); }
+  }
+
+  String _commentary(Map<String, dynamic> ball) {
+    final batter = _playerName(ball['striker_id']?.toString());
+    final bowler = _playerName(ball['bowler_id']?.toString());
+    final runs = (ball['batter_runs'] as num?)?.toInt() ?? 0;
+    final extra = (ball['extra_runs'] as num?)?.toInt() ?? 0;
+    if (ball['is_wicket'] == true) return 'WICKET! ${ball['dismissal_type'] ?? 'Dismissal'} — $batter dismissed by $bowler.';
+    if (ball['extra_type'] == 'wide') return 'Wide ball from $bowler. One extra run.';
+    if (ball['extra_type'] == 'no_ball') return 'No-ball from $bowler. Custom no-ball scoring rule applied.';
+    if (ball['extra_type'] == 'bye' || ball['extra_type'] == 'leg_bye') return '$extra ${ball['extra_type']} run(s).';
+    if (runs == 6) return 'SIX! $batter launches $bowler over the boundary.';
+    if (runs == 4) return 'FOUR! $batter finds the boundary.';
+    if (runs > 0) return '$batter takes $runs run(s) off $bowler.';
+    return 'Dot ball. $bowler keeps it tight to $batter.';
+  }
+
+  int _playerImpact(String playerId) {
+    var runs = 0, wickets = 0;
+    for (final b in _balls) {
+      if (b['striker_id']?.toString() == playerId) runs += (b['batter_runs'] as num?)?.toInt() ?? 0;
+      if (b['bowler_id']?.toString() == playerId && b['is_wicket'] == true && !['run_out','retired_hurt'].contains(b['dismissal_type'])) wickets++;
+    }
+    return runs + wickets * 20;
+  }
+
+  String get _topPerformer {
+    if (_players.isEmpty || _balls.isEmpty) return 'Awaiting match data';
+    final sorted = [..._players]..sort((a,b) => _playerImpact(b['id'].toString()).compareTo(_playerImpact(a['id'].toString())));
+    final best = sorted.first;
+    return '${best['display_name']} • impact ${_playerImpact(best['id'].toString())} (provisional)';
   }
 
   Future<void> _refreshBalls() async {
@@ -622,6 +703,11 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
           const SizedBox(height: 8),
           Text('On strike: ${_playerName(_strikerId)}   •   At non-striker end: ${_playerName(_nonStrikerId)}',
             style: const TextStyle(color: Color(0xffb7cbd8))),
+          const SizedBox(height: 8),
+          FilledButton.icon(onPressed: _shuffling ? null : () => _shuffleVotedPlayers(), icon: const Icon(Icons.shuffle), label: Text(_shuffling ? 'Re-shuffling…' : 'Re-shuffle YES-voted players')),
+          const SizedBox(height: 10),
+          const Text('TEAM ASSIGNMENTS • MANUAL PLAYER SWAP', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+          ..._players.map((p) => Row(children: [Expanded(child: Text(p['display_name'].toString())), Expanded(child: DropdownButton<String>(isExpanded: true, value: [widget.match['team_a_id']?.toString(), widget.match['team_b_id']?.toString()].contains(p['team_id']?.toString()) ? p['team_id'].toString() : null, hint: const Text('Assign team'), items: [if (widget.match['team_a_id'] != null) DropdownMenuItem(value: widget.match['team_a_id'].toString(), child: const Text('Team A')), if (widget.match['team_b_id'] != null) DropdownMenuItem(value: widget.match['team_b_id'].toString(), child: const Text('Team B'))], onChanged: (v) => _movePlayer(p['id'].toString(), v)))])),
           const SizedBox(height: 16),
           const Text('RECORD DELIVERY', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
           const SizedBox(height: 10),
@@ -635,7 +721,19 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
           ]),
           if (_saving) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
           if (_notice != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_notice!, style: const TextStyle(color: _cyan))),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
+          const Text('AI MATCH INSIGHTS & PERFORMANCE', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+          Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Provisional Man of the Match: $_topPerformer', style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text('Live score: $runs/$wickets in $_overs overs. Player impact uses batter runs plus 20 points per credited bowling wicket.'),
+            const SizedBox(height: 6),
+            const Text('AI coach insight: compare scoring rate, boundary frequency and wicket impact. This is a transparent rule-based insight, not a trained predictive model.'),
+          ]))),
+          const SizedBox(height: 12),
+          const Text('LIVE COMMENTARY', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+          Card(child: Column(children: _balls.reversed.take(12).map((b) => ListTile(dense: true, leading: const Icon(Icons.mic_none, color: _cyan), title: Text(_commentary(b)), subtitle: Text('Over ${b['over_number'] ?? 1} • ${b['event_time'] ?? ''}'))).toList())),
+          const SizedBox(height: 8),
           const Text('BATTING SCORECARD', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
           Card(child: Padding(padding: const EdgeInsets.all(10), child: Column(children: [
             const Row(children: [
@@ -704,6 +802,15 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
             }),
           ]))),
           const SizedBox(height: 14),
+          const Text('AWARDS • TODAY / SERIES', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+          Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Man of the Match (provisional): $_topPerformer'),
+            const SizedBox(height: 5),
+            Text('Today’s player of the day: $_topPerformer'),
+            const SizedBox(height: 5),
+            const Text('Man of the Series: provisional until all matches linked to this event are included in the series leaderboard.'),
+          ]))),
+          const SizedBox(height: 14),
           const Text('RECENT DELIVERIES', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
           const SizedBox(height: 8),
           if (_balls.isEmpty) const Text('No deliveries recorded yet.'),
@@ -715,7 +822,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
             subtitle: Text('Over ${b['over_number'] ?? 1} • ${b['event_time'] ?? ''}'),
           )),
           const SizedBox(height: 10),
-          const Text('Scoring note: this first web scorer follows the configured custom rule: a wide adds one run; a no-ball adds zero team runs; both are not legal deliveries. Player attribution and strike rotation are the next scoring increment.', style: TextStyle(color: Color(0xff9db3c0), height: 1.4)),
+          const Text('Scoring note: wide adds one run; no-ball adds zero team runs under the custom rule. Commentary and award recommendations remain provisional until match and series completion.', style: TextStyle(color: Color(0xff9db3c0), height: 1.4)),
         ]),
     );
   }
