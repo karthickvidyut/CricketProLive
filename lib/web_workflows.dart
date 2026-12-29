@@ -384,6 +384,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
       if (innings == null) {
         innings = await _db.from('innings').insert({
           'match_id': _matchId, 'innings_number': 1,
+          'batting_team_id': widget.match['team_a_id'], 'bowling_team_id': widget.match['team_b_id'],
           'total_runs': 0, 'wickets': 0, 'legal_balls': 0,
         }).select().single();
       }
@@ -591,6 +592,8 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
             Text('Overs $_overs / ${widget.match['overs_limit'] ?? 7}', style: const TextStyle(fontSize: 16, color: Color(0xffb7cbd8))),
             const SizedBox(height: 6),
             Text('$legalBalls legal balls', style: const TextStyle(color: Color(0xff8fa8b8))),
+            Text('Extras: ${_balls.fold<int>(0, (sum, b) => sum + ((b['extra_runs'] as num?)?.toInt() ?? 0))}',
+              style: const TextStyle(color: Color(0xffb7cbd8))),
           ]))),
           const SizedBox(height: 16),
           const Text('MATCH ROSTER & PLAYER ATTRIBUTION', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
