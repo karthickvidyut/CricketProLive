@@ -109,7 +109,7 @@ app.post('/api/ball',(q,s)=>{
  }
  if(legal)m.legalBalls++;
  if(!wicket&&runs%2===1)[m.strikerId,m.nonStrikerId]=[m.nonStrikerId,m.strikerId];
- if(legal&&m.legalBalls%6===0)[m.strikerId,m.nonStrikerId]=[m.strikerId,m.nonStrikerId];
+ if(legal&&m.legalBalls%6===0)[m.strikerId,m.nonStrikerId]=[m.nonStrikerId,m.strikerId];
  if(wicket&&payload.nextBatterId){
   if(!player(payload.nextBatterId))return bad(s,400,'Replacement batter not found');
   if(!m.strikerId)m.strikerId=payload.nextBatterId;else if(!m.nonStrikerId)m.nonStrikerId=payload.nextBatterId;
