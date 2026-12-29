@@ -2,7 +2,7 @@ name: Web build and deploy
 
 on:
   push:
-    branches: [main, feat/web-shared-ui]
+    branches: [main, feat/web-shared-ui, feat/web-full-workflows]
     paths:
       - 'lib/**'
       - 'web/**'
