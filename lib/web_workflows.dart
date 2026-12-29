@@ -728,7 +728,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
       const SizedBox(height: 8),
       Wrap(alignment: WrapAlignment.center, spacing: 12, children: [
         Text('$legalBalls legal balls', style: const TextStyle(color: _cyan)),
-        Text('CRR: \${legalBalls == 0 ? '0.00' : (runs * 6 / legalBalls).toStringAsFixed(2)}'),
+        Text('CRR: ${legalBalls == 0 ? '0.00' : (runs * 6 / legalBalls).toStringAsFixed(2)}'),
       ]),
     ]), icon: Icons.sports_cricket_rounded);
 
@@ -794,9 +794,9 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
       if (_balls.isEmpty) const Text('Waiting for the first delivery…'),
       ..._balls.reversed.take(12).map((b) => ListTile(
         dense: true, contentPadding: EdgeInsets.zero,
-        leading: CircleAvatar(radius: 15, backgroundColor: const Color(0xff174b70), child: Text('\${b['sequence_no']}')),
+        leading: CircleAvatar(radius: 15, backgroundColor: const Color(0xff174b70), child: Text('${b['sequence_no']}')),
         title: Text(_commentary(b), style: const TextStyle(fontSize: 13)),
-        subtitle: Text('Over \${b['over_number'] ?? 1}', style: const TextStyle(color: Color(0xff8fa8b8), fontSize: 10)),
+        subtitle: Text('Over ${b['over_number'] ?? 1}', style: const TextStyle(color: Color(0xff8fa8b8), fontSize: 10)),
       )),
     ]), icon: Icons.graphic_eq_rounded);
 
@@ -805,9 +805,9 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
       const SizedBox(height: 6),
       Text('Today’s top performer: $_topPerformer'),
       const SizedBox(height: 6),
-      FutureBuilder<String>(future: _seriesLeader(), builder: (context, snap) => Text('Man of the Series: \${snap.data ?? 'Calculating…'}')),
+      FutureBuilder<String>(future: _seriesLeader(), builder: (context, snap) => Text('Man of the Series: ${snap.data ?? 'Calculating…'}')),
       const Divider(height: 18),
-      Text('Coach insight: \${runs == 0 ? 'Start scoring to generate match insights.' : 'The innings is $runs/$wickets after $_overs overs. Impact combines batter runs and credited wickets. This is rule-based, not a trained prediction model.'}',
+      Text('Coach insight: ${runs == 0 ? 'Start scoring to generate match insights.' : 'The innings is $runs/$wickets after $_overs overs. Impact combines batter runs and credited wickets. This is rule-based, not a trained prediction model.'}',
         style: const TextStyle(color: Color(0xffb8cedb), height: 1.4)),
     ]), icon: Icons.auto_awesome_rounded);
 
@@ -821,7 +821,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
         final faced = deliveries.where((b) => b['extra_type'] != 'wide' && b['extra_type'] != 'no_ball').length;
         final fours = deliveries.where((b) => (b['batter_runs'] as num?)?.toInt() == 4).length;
         final sixes = deliveries.where((b) => (b['batter_runs'] as num?)?.toInt() == 6).length;
-        return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('\${p['display_name']}   $batRuns   $faced   $fours   $sixes'));
+        return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('${p['display_name']}   $batRuns   $faced   $fours   $sixes'));
       }),
       const Divider(),
       const Text('RECENT DELIVERIES', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900)),
@@ -847,7 +847,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
       body: LayoutBuilder(builder: (context, c) {
         if (c.maxWidth >= 1120) {
           return Padding(padding: const EdgeInsets.all(12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 260, child: ListView(children: [matchInfo, const SizedBox(height: 10), selectors, const SizedBox(height: 10), roster])),
+            SizedBox(width: 260, child: ListView(children: [selectors, const SizedBox(height: 10), roster])),
             const SizedBox(width: 10),
             Expanded(child: ListView(children: [score, const SizedBox(height: 10), scorecard, const SizedBox(height: 10), commentary, const SizedBox(height: 10), intelligence])),
             const SizedBox(width: 10),
@@ -856,7 +856,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
         }
         return ListView(padding: const EdgeInsets.all(12), children: [
           score, const SizedBox(height: 10), selectors, const SizedBox(height: 10), scoring,
-          const SizedBox(height: 10), matchInfo, const SizedBox(height: 10), roster,
+          const SizedBox(height: 10), roster,
           const SizedBox(height: 10), scorecard, const SizedBox(height: 10), commentary,
           const SizedBox(height: 10), intelligence,
         ]);
