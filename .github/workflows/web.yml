@@ -1,4 +1,5 @@
 name: Web build and deploy
+# Keep the active full-workflows feature branch under CI.
 
 on:
   push:
