@@ -84,6 +84,7 @@ app.post('/api/ball',(q,s)=>{
  if(m.status!=='Live')return bad(s,400,'Start the match first');
  if(!m.strikerId||!m.nonStrikerId||!m.bowlerId)return bad(s,400,'Select striker, non-striker and bowler before scoring');
  const payload=q.body||{};
+ if(payload.nextBatterId&&!player(payload.nextBatterId))return bad(s,400,'Replacement batter not found');
  const extra=payload.extra||null;
  const wicket=Boolean(payload.wicket);
  const runs=Math.max(0,Number(payload.runs||0));
@@ -115,6 +116,7 @@ app.post('/api/ball',(q,s)=>{
  }
  publish();s.json(m);
 });
+app.post('/api/match/next-innings',(q,s)=>{if(db.match.innings>=2)return bad(s,400,'This match already has two innings');const nextTeam=db.teams.find(t=>t.id!==db.match.battingTeam);db.match={...db.match,status:'Not started',innings:2,battingTeam:nextTeam?.id||'B',score:0,wickets:0,legalBalls:0,strikerId:null,nonStrikerId:null,bowlerId:null};publish();s.json(db.match)});
 app.post('/api/undo',(q,s)=>{
  const previous=db.undoStack.pop();
  if(!previous)return bad(s,400,'There is no delivery to undo');
