@@ -710,6 +710,24 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
       _playerPicker('Non-striker', _nonStrikerId, (v) => setState(() => _nonStrikerId = v), exclude: _strikerId),
       const SizedBox(height: 8),
       _playerPicker('Bowler', _bowlerId, (v) => setState(() => _bowlerId = v)),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _newPlayer,
+        decoration: const InputDecoration(
+          labelText: 'Add match player',
+          hintText: 'Player display name',
+          prefixIcon: Icon(Icons.person_add_alt_1_rounded),
+        ),
+      ),
+      const SizedBox(height: 6),
+      Align(
+        alignment: Alignment.centerRight,
+        child: OutlinedButton.icon(
+          onPressed: _saving ? null : _addPlayer,
+          icon: const Icon(Icons.add),
+          label: const Text('Add player'),
+        ),
+      ),
       if (_awaitingIncoming) ...[
         const SizedBox(height: 8),
         _playerPicker('Incoming batter', null, (v) => setState(() { _strikerId = v; _awaitingIncoming = false; _notice = 'Incoming batter selected.'; }), exclude: _nonStrikerId),
