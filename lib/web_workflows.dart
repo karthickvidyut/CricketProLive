@@ -681,178 +681,186 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
     return '${n ~/ 6}.${n % 6}';
   }
 
+  Widget _dashCard(String title, Widget child, {IconData icon = Icons.dashboard_rounded}) =>
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xff0d2038),
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: const Color(0xff24577c), width: 1.2),
+          boxShadow: const [BoxShadow(color: Color(0x220078c8), blurRadius: 14)],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [Icon(icon, color: _cyan, size: 19), const SizedBox(width: 8),
+            Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .4)))]),
+          const SizedBox(height: 12), child,
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final runs = _innings?['total_runs'] as int? ?? 0;
-    final wickets = _innings?['wickets'] as int? ?? 0;
-    final legalBalls = _innings?['legal_balls'] as int? ?? 0;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.match['title']?.toString() ?? 'Live scoring'),
-        actions: [
-          IconButton(
-            tooltip: 'Local camera recording',
-            icon: const Icon(Icons.videocam_rounded),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => const WebCameraRecordPage(),
-            )),
-          ),
+    final runs = (_innings?['total_runs'] as num?)?.toInt() ?? 0;
+    final wickets = (_innings?['wickets'] as num?)?.toInt() ?? 0;
+    final legalBalls = (_innings?['legal_balls'] as num?)?.toInt() ?? 0;
+    final limit = widget.match['overs_limit'] ?? 7;
+
+    final selectors = _dashCard('PLAYER ATTRIBUTION', Column(children: [
+      _playerPicker('Striker', _strikerId, (v) => setState(() => _strikerId = v), exclude: _nonStrikerId),
+      const SizedBox(height: 8),
+      _playerPicker('Non-striker', _nonStrikerId, (v) => setState(() => _nonStrikerId = v), exclude: _strikerId),
+      const SizedBox(height: 8),
+      _playerPicker('Bowler', _bowlerId, (v) => setState(() => _bowlerId = v)),
+      if (_awaitingIncoming) ...[
+        const SizedBox(height: 8),
+        _playerPicker('Incoming batter', null, (v) => setState(() { _strikerId = v; _awaitingIncoming = false; _notice = 'Incoming batter selected.'; }), exclude: _nonStrikerId),
+      ],
+    ]), icon: Icons.groups_rounded);
+
+    final score = _dashCard('LIVE MATCH SCORE', Column(children: [
+      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+        Expanded(child: Text(widget.match['team_a_name']?.toString() ?? 'Team A', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900))),
+        const Text('VS', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900)),
+        Expanded(child: Text(widget.match['team_b_name']?.toString() ?? 'Team B', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900))),
+      ]),
+      const SizedBox(height: 5),
+      Text('$runs/$wickets', style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w900, height: 1.1)),
+      Text('$_overs / $limit overs', style: const TextStyle(fontSize: 16, color: Color(0xffc0d4e0))),
+      const SizedBox(height: 8),
+      Wrap(alignment: WrapAlignment.center, spacing: 12, children: [
+        Text('$legalBalls legal balls', style: const TextStyle(color: _cyan)),
+        Text('CRR: \${legalBalls == 0 ? '0.00' : (runs * 6 / legalBalls).toStringAsFixed(2)}'),
+      ]),
+    ]), icon: Icons.sports_cricket_rounded);
+
+    final scoring = _dashCard('RECORD BALL', Column(children: [
+      GridView.count(
+        crossAxisCount: 3, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 1.5,
+        children: [
+          for (final n in [0, 1, 2, 3, 4, 6])
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: n == 4 ? const Color(0xff078454) : n == 6 ? const Color(0xff76169a) : const Color(0xff193c5e),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13), side: const BorderSide(color: Color(0xff4c9ac8))),
+                textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+              ),
+              onPressed: _saving ? null : () => _record(batter: n), child: Text('$n'),
+            ),
         ],
       ),
-      body: _loading ? const Center(child: CircularProgressIndicator()) :
-        ListView(padding: const EdgeInsets.all(18), children: [
-          Card(child: Padding(padding: const EdgeInsets.all(22), child: Column(children: [
-            const Text('LIVE SCORE', style: TextStyle(color: _cyan, letterSpacing: 2, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 12),
-            Text('$runs/$wickets', style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w900)),
-            Text('Overs $_overs / ${widget.match['overs_limit'] ?? 7}', style: const TextStyle(fontSize: 16, color: Color(0xffb7cbd8))),
-            const SizedBox(height: 6),
-            Text('$legalBalls legal balls', style: const TextStyle(color: Color(0xff8fa8b8))),
-            Text('Extras: ${_balls.fold<int>(0, (sum, b) => sum + ((b['extra_runs'] as num?)?.toInt() ?? 0))}',
-              style: const TextStyle(color: Color(0xffb7cbd8))),
-          ]))),
-          const SizedBox(height: 16),
-          const Text('MATCH ROSTER & PLAYER ATTRIBUTION', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: TextField(controller: _newPlayer, decoration: const InputDecoration(labelText: 'Add player name'))),
-            const SizedBox(width: 8),
-            FilledButton(onPressed: _addPlayer, child: const Text('Add player')),
-          ]),
-          const SizedBox(height: 10),
-          _playerPicker('Striker', _strikerId, (v) => setState(() => _strikerId = v), exclude: _nonStrikerId),
-          const SizedBox(height: 8),
-          _playerPicker('Non-striker', _nonStrikerId, (v) => setState(() => _nonStrikerId = v), exclude: _strikerId),
-          const SizedBox(height: 8),
-          _playerPicker('Bowler', _bowlerId, (v) => setState(() => _bowlerId = v)),
-          if (_awaitingIncoming) ...[
-            const SizedBox(height: 8),
-            _playerPicker('Incoming batter', null, (v) => setState(() { _strikerId = v; _awaitingIncoming = false; _notice = 'Incoming batter selected.'; }), exclude: _nonStrikerId),
+      const SizedBox(height: 14),
+      const Align(alignment: Alignment.centerLeft, child: Text('EXTRAS', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900))),
+      const SizedBox(height: 7),
+      Wrap(spacing: 7, runSpacing: 7, children: [
+        OutlinedButton(onPressed: _saving ? null : () => _record(extra: 1, extraType: 'wide'), child: const Text('WD +1')),
+        OutlinedButton(onPressed: _saving ? null : () => _record(extraType: 'no_ball'), child: const Text('NB +0')),
+        OutlinedButton(onPressed: _saving ? null : () => _record(extra: 1, extraType: 'bye'), child: const Text('BYE +1')),
+        OutlinedButton(onPressed: _saving ? null : () => _record(extra: 1, extraType: 'leg_bye'), child: const Text('LB +1')),
+      ]),
+      const SizedBox(height: 12),
+      const Align(alignment: Alignment.centerLeft, child: Text('WICKET', style: TextStyle(color: Color(0xffff9bad), fontWeight: FontWeight.w900))),
+      Wrap(spacing: 6, children: [
+        for (final type in ['bowled', 'caught', 'lbw', 'run_out'])
+          OutlinedButton(onPressed: _saving ? null : () => _record(wicket: true, dismissal: type), child: Text(type.replaceAll('_', ' '))),
+      ]),
+      if (_saving) const Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator()),
+      if (_notice != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_notice!, style: const TextStyle(color: _cyan))),
+    ]), icon: Icons.edit_note_rounded);
+
+    final roster = _dashCard('TEAM BALANCING & SWAPS', Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      FilledButton.tonalIcon(
+        onPressed: _shuffling ? null : () => _shuffleVotedPlayers(),
+        icon: const Icon(Icons.shuffle_rounded),
+        label: Text(_shuffling ? 'Re-shuffling…' : 'Re-shuffle YES-voted players'),
+      ),
+      const SizedBox(height: 8),
+      ..._players.map((p) => Row(children: [
+        Expanded(child: Text(p['display_name'].toString(), overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
+        SizedBox(width: 108, child: DropdownButton<String>(
+          isExpanded: true,
+          value: [widget.match['team_a_id']?.toString(), widget.match['team_b_id']?.toString()].contains(p['team_id']?.toString()) ? p['team_id'].toString() : null,
+          hint: const Text('Team'),
+          items: [
+            if (widget.match['team_a_id'] != null) DropdownMenuItem(value: widget.match['team_a_id'].toString(), child: const Text('Team A')),
+            if (widget.match['team_b_id'] != null) DropdownMenuItem(value: widget.match['team_b_id'].toString(), child: const Text('Team B')),
           ],
-          const SizedBox(height: 8),
-          Text('On strike: ${_playerName(_strikerId)}   •   At non-striker end: ${_playerName(_nonStrikerId)}',
-            style: const TextStyle(color: Color(0xffb7cbd8))),
-          const SizedBox(height: 8),
-          FilledButton.icon(onPressed: _shuffling ? null : () => _shuffleVotedPlayers(), icon: const Icon(Icons.shuffle), label: Text(_shuffling ? 'Re-shuffling…' : 'Re-shuffle YES-voted players')),
-          const SizedBox(height: 10),
-          const Text('TEAM ASSIGNMENTS • MANUAL PLAYER SWAP', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
-          ..._players.map((p) => Row(children: [Expanded(child: Text(p['display_name'].toString())), Expanded(child: DropdownButton<String>(isExpanded: true, value: [widget.match['team_a_id']?.toString(), widget.match['team_b_id']?.toString()].contains(p['team_id']?.toString()) ? p['team_id'].toString() : null, hint: const Text('Assign team'), items: [if (widget.match['team_a_id'] != null) DropdownMenuItem(value: widget.match['team_a_id'].toString(), child: const Text('Team A')), if (widget.match['team_b_id'] != null) DropdownMenuItem(value: widget.match['team_b_id'].toString(), child: const Text('Team B'))], onChanged: (v) => _movePlayer(p['id'].toString(), v)))])),
-          const SizedBox(height: 16),
-          const Text('RECORD DELIVERY', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
-          const SizedBox(height: 10),
-          Wrap(spacing: 9, runSpacing: 9, children: [
-            for (final n in [0, 1, 2, 3, 4, 6])
-              FilledButton(onPressed: _saving ? null : () => _record(batter: n), child: Text('$n runs')),
-            OutlinedButton(onPressed: _saving ? null : () => _record(extra: 1, extraType: 'wide'), child: const Text('Wide +1')),
-            OutlinedButton(onPressed: _saving ? null : () => _record(extraType: 'no_ball'), child: const Text('No-ball +0')),
-            OutlinedButton(onPressed: _saving ? null : () => _record(wicket: true, dismissal: 'lbw'), child: const Text('LBW')),
-            OutlinedButton(onPressed: _saving ? null : () => _record(wicket: true, dismissal: 'bowled'), child: const Text('Bowled')),
-          ]),
-          if (_saving) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
-          if (_notice != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_notice!, style: const TextStyle(color: _cyan))),
-          const SizedBox(height: 18),
-          const Text('AI MATCH INSIGHTS & PERFORMANCE', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-          Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Provisional Man of the Match: $_topPerformer', style: const TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            Text('Live score: $runs/$wickets in $_overs overs. Player impact uses batter runs plus 20 points per credited bowling wicket.'),
-            const SizedBox(height: 6),
-            const Text('AI coach insight: compare scoring rate, boundary frequency and wicket impact. This is a transparent rule-based insight, not a trained predictive model.'),
-          ]))),
-          const SizedBox(height: 12),
-          const Text('LIVE COMMENTARY', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-          Card(child: Column(children: _balls.reversed.take(12).map((b) => ListTile(dense: true, leading: const Icon(Icons.mic_none, color: _cyan), title: Text(_commentary(b)), subtitle: Text('Over ${b['over_number'] ?? 1} • ${b['event_time'] ?? ''}'))).toList())),
-          const SizedBox(height: 8),
-          const Text('BATTING SCORECARD', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-          Card(child: Padding(padding: const EdgeInsets.all(10), child: Column(children: [
-            const Row(children: [
-              Expanded(flex: 3, child: Text('BATTER')),
-              Expanded(child: Text('R', textAlign: TextAlign.end)),
-              Expanded(child: Text('B', textAlign: TextAlign.end)),
-              Expanded(child: Text('4s', textAlign: TextAlign.end)),
-              Expanded(child: Text('6s', textAlign: TextAlign.end)),
-              Expanded(child: Text('SR', textAlign: TextAlign.end)),
-            ]),
-            const Divider(),
-            ..._players.map((p) {
-              final id = p['id'].toString();
-              int r = 0, balls = 0, fours = 0, sixes = 0;
-              for (final d in _balls.where((x) => x['striker_id']?.toString() == id)) {
-                final bat = (d['batter_runs'] as num?)?.toInt() ?? 0;
-                if (d['extra_type'] != 'wide') balls++;
-                r += bat; if (bat == 4) fours++; if (bat == 6) sixes++;
-              }
-              final sr = balls == 0 ? 0.0 : r * 100 / balls;
-              final dismissed = _balls.where((d) => d['dismissed_player_id']?.toString() == id);
-              final status = dismissed.isEmpty ? 'Not out' : 'Out • ${dismissed.last['dismissal_type'] ?? ''}';
-              return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
-                Expanded(flex: 3, child: Text('${p['display_name']}\n$status', style: const TextStyle(fontSize: 11))),
-                Expanded(child: Text('$r', textAlign: TextAlign.end)),
-                Expanded(child: Text('$balls', textAlign: TextAlign.end)),
-                Expanded(child: Text('$fours', textAlign: TextAlign.end)),
-                Expanded(child: Text('$sixes', textAlign: TextAlign.end)),
-                Expanded(child: Text(sr.toStringAsFixed(1), textAlign: TextAlign.end)),
-              ]));
-            }),
-          ]))),
-          const SizedBox(height: 14),
-          const Text('BOWLING FIGURES', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-          Card(child: Padding(padding: const EdgeInsets.all(10), child: Column(children: [
-            const Row(children: [
-              Expanded(flex: 3, child: Text('BOWLER')),
-              Expanded(child: Text('O', textAlign: TextAlign.end)),
-              Expanded(child: Text('R', textAlign: TextAlign.end)),
-              Expanded(child: Text('W', textAlign: TextAlign.end)),
-              Expanded(child: Text('Wd', textAlign: TextAlign.end)),
-              Expanded(child: Text('Nb', textAlign: TextAlign.end)),
-            ]),
-            const Divider(),
-            ..._players.map((p) {
-              final id = p['id'].toString();
-              int balls = 0, conceded = 0, wkts = 0, wides = 0, noBalls = 0;
-              for (final d in _balls.where((x) => x['bowler_id']?.toString() == id)) {
-                final type = d['extra_type'];
-                final bat = (d['batter_runs'] as num?)?.toInt() ?? 0;
-                final extra = (d['extra_runs'] as num?)?.toInt() ?? 0;
-                if (d['is_legal'] == true) balls++;
-                if (type == 'wide') { wides += extra; conceded += extra; }
-                else if (type == 'no_ball') { noBalls++; conceded += bat + extra; }
-                else if (type != 'bye' && type != 'leg_bye') { conceded += bat + extra; }
-                if (d['is_wicket'] == true && d['dismissal_type'] != 'run_out' && d['dismissal_type'] != 'retired_hurt') wkts++;
-              }
-              return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
-                Expanded(flex: 3, child: Text(p['display_name'].toString())),
-                Expanded(child: Text('${balls ~/ 6}.${balls % 6}', textAlign: TextAlign.end)),
-                Expanded(child: Text('$conceded', textAlign: TextAlign.end)),
-                Expanded(child: Text('$wkts', textAlign: TextAlign.end)),
-                Expanded(child: Text('$wides', textAlign: TextAlign.end)),
-                Expanded(child: Text('$noBalls', textAlign: TextAlign.end)),
-              ]));
-            }),
-          ]))),
-          const SizedBox(height: 14),
-          const Text('AWARDS • TODAY / SERIES', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-          Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Man of the Match (provisional): $_topPerformer'),
-            const SizedBox(height: 5),
-            Text('Today’s player of the day: $_topPerformer'),
-            const SizedBox(height: 5),
-            FutureBuilder<String>(future: _seriesLeader(), builder: (context, snap) => Text('Man of the Series (provisional): ${snap.data ?? 'Calculating event leaderboard…'}')),
-          ]))),
-          const SizedBox(height: 14),
-          const Text('RECENT DELIVERIES', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
-          const SizedBox(height: 8),
-          if (_balls.isEmpty) const Text('No deliveries recorded yet.'),
-          ..._balls.map((b) => ListTile(
-            dense: true,
-            leading: CircleAvatar(child: Text('${b['sequence_no']}')),
-            title: Text(b['is_wicket'] == true ? 'Wicket • ${b['dismissal_type'] ?? 'dismissal'}' :
-              b['extra_type'] == 'wide' ? 'Wide +1' : b['extra_type'] == 'no_ball' ? 'No-ball +0' : '${b['batter_runs'] ?? 0} runs'),
-            subtitle: Text('Over ${b['over_number'] ?? 1} • ${b['event_time'] ?? ''}'),
-          )),
-          const SizedBox(height: 10),
-          const Text('Scoring note: wide adds one run; no-ball adds zero team runs under the custom rule. Commentary and award recommendations remain provisional until match and series completion.', style: TextStyle(color: Color(0xff9db3c0), height: 1.4)),
-        ]),
+          onChanged: (v) => _movePlayer(p['id'].toString(), v),
+        )),
+      ])),
+    ]), icon: Icons.swap_horiz_rounded);
+
+    final commentary = _dashCard('LIVE COMMENTARY', Column(children: [
+      if (_balls.isEmpty) const Text('Waiting for the first delivery…'),
+      ..._balls.reversed.take(12).map((b) => ListTile(
+        dense: true, contentPadding: EdgeInsets.zero,
+        leading: CircleAvatar(radius: 15, backgroundColor: const Color(0xff174b70), child: Text('\${b['sequence_no']}')),
+        title: Text(_commentary(b), style: const TextStyle(fontSize: 13)),
+        subtitle: Text('Over \${b['over_number'] ?? 1}', style: const TextStyle(color: Color(0xff8fa8b8), fontSize: 10)),
+      )),
+    ]), icon: Icons.graphic_eq_rounded);
+
+    final intelligence = _dashCard('AI INSIGHTS & PLAYER AWARDS', Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Provisional Man of the Match: $_topPerformer', style: const TextStyle(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 6),
+      Text('Today’s top performer: $_topPerformer'),
+      const SizedBox(height: 6),
+      FutureBuilder<String>(future: _seriesLeader(), builder: (context, snap) => Text('Man of the Series: \${snap.data ?? 'Calculating…'}')),
+      const Divider(height: 18),
+      Text('Coach insight: \${runs == 0 ? 'Start scoring to generate match insights.' : 'The innings is $runs/$wickets after $_overs overs. Impact combines batter runs and credited wickets. This is rule-based, not a trained prediction model.'}',
+        style: const TextStyle(color: Color(0xffb8cedb), height: 1.4)),
+    ]), icon: Icons.auto_awesome_rounded);
+
+    final scorecard = _dashCard('SCORECARD', Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('BATTER  •  RUNS  •  BALLS  •  4s  •  6s'),
+      const Divider(),
+      ..._players.map((p) {
+        final id = p['id'].toString();
+        final deliveries = _balls.where((b) => b['striker_id']?.toString() == id).toList();
+        final batRuns = deliveries.fold<int>(0, (sum, b) => sum + ((b['batter_runs'] as num?)?.toInt() ?? 0));
+        final faced = deliveries.where((b) => b['extra_type'] != 'wide' && b['extra_type'] != 'no_ball').length;
+        final fours = deliveries.where((b) => (b['batter_runs'] as num?)?.toInt() == 4).length;
+        final sixes = deliveries.where((b) => (b['batter_runs'] as num?)?.toInt() == 6).length;
+        return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('\${p['display_name']}   $batRuns   $faced   $fours   $sixes'));
+      }),
+      const Divider(),
+      const Text('RECENT DELIVERIES', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900)),
+      ..._balls.reversed.take(6).map((b) => Text(_commentary(b), style: const TextStyle(fontSize: 12))),
+    ]), icon: Icons.table_chart_rounded);
+
+    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    return Scaffold(
+      backgroundColor: const Color(0xff050f1e),
+      appBar: AppBar(
+        backgroundColor: const Color(0xff071426),
+        foregroundColor: Colors.white,
+        title: const Text('CricketPro Live  •  Umpire scoring', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        actions: [
+          Container(margin: const EdgeInsets.symmetric(vertical: 13), padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(color: const Color(0xff7b1428), borderRadius: BorderRadius.circular(22)),
+            child: const Center(child: Text('● LIVE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)))),
+          IconButton(tooltip: 'Local camera recording', icon: const Icon(Icons.videocam_rounded),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WebCameraRecordPage()))),
+          const SizedBox(width: 6),
+        ],
+      ),
+      body: LayoutBuilder(builder: (context, c) {
+        if (c.maxWidth >= 1120) {
+          return Padding(padding: const EdgeInsets.all(12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 260, child: ListView(children: [matchInfo, const SizedBox(height: 10), selectors, const SizedBox(height: 10), roster])),
+            const SizedBox(width: 10),
+            Expanded(child: ListView(children: [score, const SizedBox(height: 10), scorecard, const SizedBox(height: 10), commentary, const SizedBox(height: 10), intelligence])),
+            const SizedBox(width: 10),
+            SizedBox(width: 330, child: ListView(children: [scoring])),
+          ]));
+        }
+        return ListView(padding: const EdgeInsets.all(12), children: [
+          score, const SizedBox(height: 10), selectors, const SizedBox(height: 10), scoring,
+          const SizedBox(height: 10), matchInfo, const SizedBox(height: 10), roster,
+          const SizedBox(height: 10), scorecard, const SizedBox(height: 10), commentary,
+          const SizedBox(height: 10), intelligence,
+        ]);
+      }),
     );
   }
 }
