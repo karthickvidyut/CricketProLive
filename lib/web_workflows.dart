@@ -253,6 +253,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
   List<Map<String, dynamic>> _players = [];
   final _newPlayer = TextEditingController();
   String? _strikerId, _nonStrikerId, _bowlerId;
+  bool _awaitingIncoming = false;
   bool _loading = true;
   bool _saving = false;
   String? _notice;
@@ -300,7 +301,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
         if (latest != null) _innings = Map<String, dynamic>.from(latest);
       }
       final playerRows = await _db.from('match_players').select()
-        .eq('match_id', _matchId).eq('is_active', true).order('display_name');
+        .eq('match_id', _matchId).order('display_name');
       final rows = await _db.from('ball_events').select()
         .eq('match_id', _matchId).eq('innings_id', _innings?['id'])
         .order('sequence_no');
@@ -308,12 +309,12 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
         _players = List<Map<String, dynamic>>.from(playerRows);
         _balls = List<Map<String, dynamic>>.from(rows);
         final ids = _players.map((p) => p['id'].toString()).toSet();
-        if (_strikerId == null || !ids.contains(_strikerId)) _strikerId = _players.isNotEmpty ? _players.first['id'].toString() : null;
+        if (!_awaitingIncoming && (_strikerId == null || !ids.contains(_strikerId))) _strikerId = _players.where((p) => p['is_active'] == true).isEmpty ? null : _players.firstWhere((p) => p['is_active'] == true)['id'].toString();
         if (_nonStrikerId == null || !ids.contains(_nonStrikerId) || _nonStrikerId == _strikerId) {
-          final other = _players.where((p) => p['id'].toString() != _strikerId);
+          final other = _players.where((p) => p['is_active'] == true && p['id'].toString() != _strikerId);
           _nonStrikerId = other.isEmpty ? null : other.first['id'].toString();
         }
-        if (_bowlerId == null || !ids.contains(_bowlerId)) _bowlerId = _players.length > 2 ? _players.last['id'].toString() : null;
+        if (_bowlerId == null || !ids.contains(_bowlerId) || _players.where((p) => p['id'].toString() == _bowlerId && p['is_active'] == true).isEmpty) { final active = _players.where((p) => p['is_active'] == true).toList(); _bowlerId = active.length > 2 ? active.last['id'].toString() : null; }
       });
     } catch (_) {}
   }
@@ -356,7 +357,8 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
       _innings!['wickets'] = ((_innings!['wickets'] as num?)?.toInt() ?? 0) + (wicket ? 1 : 0);
       _innings!['legal_balls'] = legalAfter;
       if (!wicket) {
-        if ((batter + extra).isOdd) {
+        final rotate = batter.isOdd || ((extraType == 'bye' || extraType == 'leg_bye') && extra.isOdd);
+        if (rotate) {
           _strikerId = nonStriker;
           _nonStrikerId = striker;
         }
@@ -367,7 +369,10 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
           _notice = 'Over complete: strike rotated. Select the next bowler.';
         }
       } else {
-        _notice = 'Wicket recorded. Choose an incoming batter below.';
+        await _db.from('match_players').update({'is_active': false}).eq('id', striker);
+        _strikerId = null;
+        _awaitingIncoming = true;
+        _notice = 'Wicket recorded. Select an incoming batter below.';
       }
       await _refreshBalls();
       if (mounted) setState(() {});
@@ -399,7 +404,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
   }
 
   Widget _playerPicker(String label, String? value, ValueChanged<String?> changed, {String? exclude}) {
-    final options = _players.where((p) => p['id'].toString() != exclude).toList();
+    final options = _players.where((p) => p['is_active'] == true && p['id'].toString() != exclude).toList();
     return DropdownButtonFormField<String>(
       value: options.any((p) => p['id'].toString() == value) ? value : null,
       decoration: InputDecoration(labelText: label),
@@ -453,6 +458,10 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
           _playerPicker('Non-striker', _nonStrikerId, (v) => setState(() => _nonStrikerId = v), exclude: _strikerId),
           const SizedBox(height: 8),
           _playerPicker('Bowler', _bowlerId, (v) => setState(() => _bowlerId = v)),
+          if (_awaitingIncoming) ...[
+            const SizedBox(height: 8),
+            _playerPicker('Incoming batter', null, (v) => setState(() { _strikerId = v; _awaitingIncoming = false; _notice = 'Incoming batter selected.'; }), exclude: _nonStrikerId),
+          ],
           const SizedBox(height: 8),
           Text('On strike: ${_playerName(_strikerId)}   •   At non-striker end: ${_playerName(_nonStrikerId)}',
             style: const TextStyle(color: Color(0xffb7cbd8))),
