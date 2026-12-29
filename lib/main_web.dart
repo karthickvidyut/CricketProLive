@@ -1,9 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _bg = Color(0xff050f1e);
 const _panel = Color(0xff10223a);
-const _panel2 = Color(0xff19314d);
 const _cyan = Color(0xff59d7ff);
 const _blue = Color(0xff0879d8);
 
