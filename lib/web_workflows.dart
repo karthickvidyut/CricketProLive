@@ -703,6 +703,19 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
     final wickets = (_innings?['wickets'] as num?)?.toInt() ?? 0;
     final legalBalls = (_innings?['legal_balls'] as num?)?.toInt() ?? 0;
     final limit = widget.match['overs_limit'] ?? 7;
+    final matchInfo = _dashCard('MATCH CONTROL', Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(widget.match['title']?.toString() ?? 'CricketPro Live match',
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        const SizedBox(height: 5),
+        Text('Join code: ${widget.match['join_code'] ?? 'Not available'}',
+            style: const TextStyle(color: Color(0xffb5cbd9))),
+        const SizedBox(height: 4),
+        Text('${widget.match['overs_limit'] ?? 7} overs • ${widget.match['status'] ?? 'created'}',
+            style: const TextStyle(color: Color(0xffb5cbd9))),
+      ],
+    ), icon: Icons.event_note_rounded);
 
     final selectors = _dashCard('PLAYER ATTRIBUTION', Column(children: [
       _playerPicker('Striker', _strikerId, (v) => setState(() => _strikerId = v), exclude: _nonStrikerId),
@@ -865,7 +878,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
       body: LayoutBuilder(builder: (context, c) {
         if (c.maxWidth >= 1120) {
           return Padding(padding: const EdgeInsets.all(12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 260, child: ListView(children: [selectors, const SizedBox(height: 10), roster])),
+            SizedBox(width: 260, child: ListView(children: [matchInfo, const SizedBox(height: 10), selectors, const SizedBox(height: 10), roster])),
             const SizedBox(width: 10),
             Expanded(child: ListView(children: [score, const SizedBox(height: 10), scorecard, const SizedBox(height: 10), commentary, const SizedBox(height: 10), intelligence])),
             const SizedBox(width: 10),
@@ -873,7 +886,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
           ]));
         }
         return ListView(padding: const EdgeInsets.all(12), children: [
-          score, const SizedBox(height: 10), selectors, const SizedBox(height: 10), scoring,
+          matchInfo, const SizedBox(height: 10), score, const SizedBox(height: 10), selectors, const SizedBox(height: 10), scoring,
           const SizedBox(height: 10), roster,
           const SizedBox(height: 10), scorecard, const SizedBox(height: 10), commentary,
           const SizedBox(height: 10), intelligence,
