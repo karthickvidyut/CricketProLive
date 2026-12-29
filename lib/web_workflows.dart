@@ -99,7 +99,7 @@ class _WebTeamsPageState extends State<WebTeamsPage> {
       if (_teams.isNotEmpty) ...[
         const Divider(height: 28),
         DropdownButtonFormField<String>(
-          value: _teams.any((t) => t['id'].toString() == _selectedTeam) ? _selectedTeam : null,
+          initialValue: _teams.any((t) => t['id'].toString() == _selectedTeam) ? _selectedTeam : null,
           decoration: const InputDecoration(labelText: 'Select team'),
           items: _teams.map((t) => DropdownMenuItem<String>(
             value: t['id'].toString(), child: Text(t['name'].toString()),
@@ -108,7 +108,7 @@ class _WebTeamsPageState extends State<WebTeamsPage> {
         ),
         const SizedBox(height: 10),
         DropdownButtonFormField<String>(
-          value: _profiles.any((p) => p['id'].toString() == _selectedUser) ? _selectedUser : null,
+          initialValue: _profiles.any((p) => p['id'].toString() == _selectedUser) ? _selectedUser : null,
           decoration: const InputDecoration(labelText: 'Registered player profile'),
           items: _profiles.map((p) => DropdownMenuItem<String>(
             value: p['id'].toString(),
@@ -118,7 +118,7 @@ class _WebTeamsPageState extends State<WebTeamsPage> {
         ),
         const SizedBox(height: 10),
         DropdownButtonFormField<String>(
-          value: _role,
+          initialValue: _role,
           decoration: const InputDecoration(labelText: 'Team role'),
           items: const [
             DropdownMenuItem(value: 'player', child: Text('Player')),
@@ -200,7 +200,7 @@ class _WebEventsPageState extends State<WebEventsPage> {
       OutlinedButton.icon(onPressed: () async {
         final d = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime.now().subtract(const Duration(days: 1)), lastDate: DateTime.now().add(const Duration(days: 730)));
         if (d != null) setState(() => _date = DateTime(d.year, d.month, d.day, _date.hour, _date.minute));
-        if (!mounted) return;
+        if (!context.mounted) return;
         final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(_date));
         if (t != null) setState(() => _date = DateTime(_date.year, _date.month, _date.day, t.hour, t.minute));
       }, icon: const Icon(Icons.calendar_month), label: Text('Date & time: ${MaterialLocalizations.of(context).formatMediumDate(_date)} • ${TimeOfDay.fromDateTime(_date).format(context)}')),
@@ -293,11 +293,11 @@ class _WebMatchesPageState extends State<WebMatchesPage> {
       const SizedBox(height: 9),
       TextField(controller: _overs, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs (1–100)')),
       const SizedBox(height: 9),
-      DropdownButtonFormField<String>(value: _teamA, decoration: const InputDecoration(labelText: 'Batting team'), items: _teams.map((t) => DropdownMenuItem<String>(value: t['id'].toString(), child: Text(t['name'].toString()))).toList(), onChanged: (v) => setState(() => _teamA = v)),
+      DropdownButtonFormField<String>(initialValue: _teamA, decoration: const InputDecoration(labelText: 'Batting team'), items: _teams.map((t) => DropdownMenuItem<String>(value: t['id'].toString(), child: Text(t['name'].toString()))).toList(), onChanged: (v) => setState(() => _teamA = v)),
       const SizedBox(height: 8),
-      DropdownButtonFormField<String>(value: _teamB, decoration: const InputDecoration(labelText: 'Bowling team'), items: _teams.where((t) => t['id'].toString() != _teamA).map((t) => DropdownMenuItem<String>(value: t['id'].toString(), child: Text(t['name'].toString()))).toList(), onChanged: (v) => setState(() => _teamB = v)),
+      DropdownButtonFormField<String>(initialValue: _teamB, decoration: const InputDecoration(labelText: 'Bowling team'), items: _teams.where((t) => t['id'].toString() != _teamA).map((t) => DropdownMenuItem<String>(value: t['id'].toString(), child: Text(t['name'].toString()))).toList(), onChanged: (v) => setState(() => _teamB = v)),
       const SizedBox(height: 9),
-      DropdownButtonFormField<String>(value: _eventId, decoration: const InputDecoration(labelText: 'Event / series (optional)'), items: _events.map((e) => DropdownMenuItem<String>(value: e['id'].toString(), child: Text(e['name'].toString()))).toList(), onChanged: (v) => setState(() => _eventId = v)),
+      DropdownButtonFormField<String>(initialValue: _eventId, decoration: const InputDecoration(labelText: 'Event / series (optional)'), items: _events.map((e) => DropdownMenuItem<String>(value: e['id'].toString(), child: Text(e['name'].toString()))).toList(), onChanged: (v) => setState(() => _eventId = v)),
       const SizedBox(height: 9),
       FilledButton(onPressed: _busy ? null : _create, child: const Text('Create match')),
       const Divider(height: 28),
@@ -390,13 +390,11 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
   Future<void> _load() async {
     try {
       var innings = await _db.from('innings').select().eq('match_id', _matchId).eq('innings_number', 1).maybeSingle();
-      if (innings == null) {
-        innings = await _db.from('innings').insert({
+      innings ??= await _db.from('innings').insert({
           'match_id': _matchId, 'innings_number': 1,
           'batting_team_id': widget.match['team_a_id'], 'bowling_team_id': widget.match['team_b_id'],
           'total_runs': 0, 'wickets': 0, 'legal_balls': 0,
         }).select().single();
-      }
       _innings = Map<String, dynamic>.from(innings);
       await _syncTeamRoster();
       await _shuffleVotedPlayers(silent: true);
@@ -559,7 +557,8 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
       final rows = await _db.from('ball_events').select()
         .eq('match_id', _matchId).eq('innings_id', _innings?['id'])
         .order('sequence_no');
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _players = List<Map<String, dynamic>>.from(playerRows);
         _balls = List<Map<String, dynamic>>.from(rows);
         final ids = _players.map((p) => p['id'].toString()).toSet();
@@ -660,7 +659,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
   Widget _playerPicker(String label, String? value, ValueChanged<String?> changed, {String? exclude}) {
     final options = _players.where((p) => p['is_active'] == true && p['id'].toString() != exclude).toList();
     return DropdownButtonFormField<String>(
-      value: options.any((p) => p['id'].toString() == value) ? value : null,
+      initialValue: options.any((p) => p['id'].toString() == value) ? value : null,
       decoration: InputDecoration(labelText: label),
       items: options.map((p) => DropdownMenuItem<String>(
         value: p['id'].toString(), child: Text(p['display_name'].toString()),
