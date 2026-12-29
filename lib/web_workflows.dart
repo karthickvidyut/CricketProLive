@@ -388,12 +388,46 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
         }).select().single();
       }
       _innings = Map<String, dynamic>.from(innings);
+      await _syncTeamRoster();
       await _refreshBalls();
     } catch (e) {
       _notice = 'Could not open scoring: $e';
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _syncTeamRoster() async {
+    final teamIds = [widget.match['team_a_id'], widget.match['team_b_id']]
+      .where((x) => x != null).map((x) => x.toString()).toSet().toList();
+    if (teamIds.isEmpty) return;
+    final memberRows = <Map<String, dynamic>>[];
+    for (final teamId in teamIds) {
+      final rows = await _db.from('team_members').select().eq('team_id', teamId);
+      memberRows.addAll(List<Map<String, dynamic>>.from(rows).map((m) => {...m, 'team_id': teamId}));
+    }
+    final userIds = memberRows.map((m) => m['user_id'].toString()).toSet().toList();
+    if (userIds.isEmpty) return;
+    final profileRows = await _db.from('profiles').select('id,first_name,last_name').inFilter('id', userIds);
+    final existingRows = await _db.from('match_players').select('user_id').eq('match_id', _matchId);
+    final existing = existingRows.map((p) => p['user_id']?.toString()).whereType<String>().toSet();
+    final profiles = List<Map<String, dynamic>>.from(profileRows);
+    final additions = <Map<String, dynamic>>[];
+    for (final member in memberRows) {
+      final id = member['user_id'].toString();
+      if (existing.contains(id)) continue;
+      final found = profiles.where((p) => p['id'].toString() == id);
+      if (found.isEmpty) continue;
+      final p = found.first;
+      final name = '${p['first_name'] ?? ''} ${p['last_name'] ?? ''}'.trim();
+      additions.add({
+        'match_id': _matchId, 'user_id': id,
+        'display_name': name.isEmpty ? 'Player' : name,
+        'team_id': member['team_id'], 'playing_role': 'player', 'is_active': true,
+      });
+      existing.add(id);
+    }
+    if (additions.isNotEmpty) await _db.from('match_players').insert(additions);
   }
 
   Future<void> _refreshBalls() async {
