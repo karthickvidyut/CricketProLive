@@ -433,7 +433,18 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
     final wickets = _innings?['wickets'] as int? ?? 0;
     final legalBalls = _innings?['legal_balls'] as int? ?? 0;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.match['title']?.toString() ?? 'Live scoring')),
+      appBar: AppBar(
+        title: Text(widget.match['title']?.toString() ?? 'Live scoring'),
+        actions: [
+          IconButton(
+            tooltip: 'Local camera recording',
+            icon: const Icon(Icons.videocam_rounded),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const WebCameraRecordPage(),
+            )),
+          ),
+        ],
+      ),
       body: _loading ? const Center(child: CircularProgressIndicator()) :
         ListView(padding: const EdgeInsets.all(18), children: [
           Card(child: Padding(padding: const EdgeInsets.all(22), child: Column(children: [
@@ -562,4 +573,101 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
         ]),
     );
   }
+}
+
+
+class WebCameraRecordPage extends StatefulWidget {
+  const WebCameraRecordPage({super.key});
+  @override
+  State<WebCameraRecordPage> createState() => _WebCameraRecordPageState();
+}
+
+class _WebCameraRecordPageState extends State<WebCameraRecordPage> {
+  CameraController? _camera;
+  VideoPlayerController? _video;
+  bool _recording = false;
+  bool _initializing = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    try {
+      final devices = await availableCameras();
+      if (devices.isEmpty) throw StateError('No camera detected.');
+      _camera = CameraController(devices.first, ResolutionPreset.high, enableAudio: true);
+      await _camera!.initialize();
+    } catch (e) {
+      _error = 'Camera unavailable: $e. Allow camera and microphone access in your browser.';
+    } finally {
+      if (mounted) setState(() => _initializing = false);
+    }
+  }
+
+  Future<void> _toggle() async {
+    try {
+      if (!_recording) {
+        await _camera!.startVideoRecording();
+        if (mounted) setState(() => _recording = true);
+      } else {
+        final clip = await _camera!.stopVideoRecording();
+        _video?.dispose();
+        _video = VideoPlayerController.networkUrl(Uri.parse(clip.path));
+        await _video!.initialize();
+        if (mounted) setState(() => _recording = false);
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Recording failed: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _camera?.dispose();
+    _video?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Local camera recording')),
+    body: ListView(padding: const EdgeInsets.all(16), children: [
+      if (_error != null) Text(_error!, style: const TextStyle(color: Colors.orangeAccent)),
+      if (_video != null && _video!.value.isInitialized) ...[
+        AspectRatio(aspectRatio: _video!.value.aspectRatio, child: VideoPlayer(_video!)),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          onPressed: () {
+            if (_video!.value.isPlaying) {
+              _video!.pause();
+            } else {
+              _video!.play();
+            }
+            setState(() {});
+          },
+          icon: Icon(_video!.value.isPlaying ? Icons.pause : Icons.play_arrow),
+          label: const Text('Play / pause recording'),
+        ),
+        OutlinedButton(
+          onPressed: () => setState(() { _video?.dispose(); _video = null; }),
+          child: const Text('Record another clip'),
+        ),
+        const Text('The clip is held locally in this browser session and is not uploaded to Supabase. Browser file export and rolling DRS buffer are not yet included.'),
+      ] else if (_initializing)
+        const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
+      else if (_camera != null && _camera!.value.isInitialized) ...[
+        AspectRatio(aspectRatio: _camera!.value.aspectRatio, child: CameraPreview(_camera!)),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: _toggle,
+          icon: Icon(_recording ? Icons.stop : Icons.fiber_manual_record),
+          label: Text(_recording ? 'Stop and preview' : 'Start recording'),
+        ),
+      ],
+    ]),
+  );
 }
