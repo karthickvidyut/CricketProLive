@@ -16,43 +16,138 @@ class WebTeamsPage extends StatefulWidget {
 }
 class _WebTeamsPageState extends State<WebTeamsPage> {
   final _name = TextEditingController();
-  bool _busy = false;
-  String? _message;
-  Future<List<Map<String, dynamic>>> _load() async =>
-      List<Map<String, dynamic>>.from(await _db.from('teams').select().order('created_at', ascending: false));
+  bool _busy = false, _loading = true;
+  String? _message, _selectedTeam, _selectedUser;
+  String _role = 'player';
+  List<Map<String, dynamic>> _teams = [], _profiles = [], _members = [];
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    try {
+      final teams = await _db.from('teams').select().order('created_at', ascending: false);
+      final profiles = await _db.from('profiles').select('id,first_name,last_name').order('first_name');
+      if (!mounted) return;
+      setState(() {
+        _teams = List<Map<String, dynamic>>.from(teams);
+        _profiles = List<Map<String, dynamic>>.from(profiles);
+        _loading = false;
+        if (_selectedTeam == null && _teams.isNotEmpty) _selectedTeam = _teams.first['id'].toString();
+      });
+      if (_selectedTeam != null) await _loadMembers();
+    } catch (e) {
+      if (mounted) setState(() { _loading = false; _message = 'Unable to load teams or player profiles: $e'; });
+    }
+  }
+
+  Future<void> _loadMembers() async {
+    if (_selectedTeam == null) return;
+    try {
+      final rows = await _db.from('team_members').select().eq('team_id', _selectedTeam!);
+      if (mounted) setState(() => _members = List<Map<String, dynamic>>.from(rows));
+    } catch (e) {
+      if (mounted) setState(() => _message = 'Unable to load roster: $e');
+    }
+  }
+
   Future<void> _create() async {
     if (_name.text.trim().isEmpty) return;
     setState(() { _busy = true; _message = null; });
     try {
-      await _db.from('teams').insert({'owner_id': _uid, 'name': _name.text.trim()});
+      final row = await _db.from('teams').insert({'owner_id': _uid, 'name': _name.text.trim()}).select().single();
       _name.clear();
-      setState(() => _message = 'Team created.');
-    } catch (e) { setState(() => _message = 'Could not create team: $e'); }
-    finally { if (mounted) setState(() => _busy = false); }
+      await _load();
+      if (mounted) setState(() { _selectedTeam = row['id'].toString(); _message = 'Team created. Add players to its roster below.'; });
+      await _loadMembers();
+    } catch (e) {
+      if (mounted) setState(() => _message = 'Could not create team: $e');
+    } finally { if (mounted) setState(() => _busy = false); }
   }
+
+  Future<void> _addMember() async {
+    if (_selectedTeam == null || _selectedUser == null) return;
+    setState(() { _busy = true; _message = null; });
+    try {
+      await _db.from('team_members').upsert({
+        'team_id': _selectedTeam, 'user_id': _selectedUser, 'member_role': _role,
+      });
+      await _loadMembers();
+      if (mounted) setState(() => _message = 'Player added to team roster.');
+    } catch (e) {
+      if (mounted) setState(() => _message = 'Could not add player. Only the team owner can manage this roster. $e');
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  String _profileName(String id) {
+    final p = _profiles.where((x) => x['id'].toString() == id);
+    if (p.isEmpty) return 'Player profile';
+    return '${p.first['first_name'] ?? ''} ${p.first['last_name'] ?? ''}'.trim();
+  }
+
   @override
   void dispose() { _name.dispose(); super.dispose(); }
+
   @override
   Widget build(BuildContext context) => _Workspace(
-    title: 'Teams & players', subtitle: 'Create teams and view teams available to your account.',
-    action: Row(children: [
-      Expanded(child: TextField(controller: _name, decoration: const InputDecoration(labelText: 'New team name'))),
-      const SizedBox(width: 10),
-      FilledButton(onPressed: _busy ? null : _create, child: const Text('Create')),
+    title: 'Teams & players',
+    subtitle: 'Create teams, add registered player profiles and manage team rosters.',
+    action: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TextField(controller: _name, decoration: const InputDecoration(labelText: 'New team name')),
+      const SizedBox(height: 10),
+      FilledButton(onPressed: _busy ? null : _create, child: const Text('Create team')),
+      if (_teams.isNotEmpty) ...[
+        const Divider(height: 28),
+        DropdownButtonFormField<String>(
+          value: _teams.any((t) => t['id'].toString() == _selectedTeam) ? _selectedTeam : null,
+          decoration: const InputDecoration(labelText: 'Select team'),
+          items: _teams.map((t) => DropdownMenuItem<String>(
+            value: t['id'].toString(), child: Text(t['name'].toString()),
+          )).toList(),
+          onChanged: (v) async { setState(() => _selectedTeam = v); await _loadMembers(); },
+        ),
+        const SizedBox(height: 10),
+        DropdownButtonFormField<String>(
+          value: _profiles.any((p) => p['id'].toString() == _selectedUser) ? _selectedUser : null,
+          decoration: const InputDecoration(labelText: 'Registered player profile'),
+          items: _profiles.map((p) => DropdownMenuItem<String>(
+            value: p['id'].toString(),
+            child: Text('${p['first_name'] ?? ''} ${p['last_name'] ?? ''}'.trim()),
+          )).toList(),
+          onChanged: (v) => setState(() => _selectedUser = v),
+        ),
+        const SizedBox(height: 10),
+        DropdownButtonFormField<String>(
+          value: _role,
+          decoration: const InputDecoration(labelText: 'Team role'),
+          items: const [
+            DropdownMenuItem(value: 'player', child: Text('Player')),
+            DropdownMenuItem(value: 'captain', child: Text('Captain')),
+            DropdownMenuItem(value: 'manager', child: Text('Manager')),
+          ],
+          onChanged: (v) => setState(() => _role = v ?? 'player'),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: _busy || _selectedUser == null ? null : _addMember,
+          icon: const Icon(Icons.person_add_alt_1), label: const Text('Add to team roster'),
+        ),
+      ],
     ]),
     message: _message,
-    child: FutureBuilder<List<Map<String, dynamic>>>(
-      future: _load(), builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-        if (snap.hasError) return Text('Unable to load teams: ${snap.error}');
-        final rows = snap.data ?? [];
-        if (rows.isEmpty) return const Text('No teams yet. Create your first team above.');
-        return Column(children: rows.map((t) => ListTile(
-          leading: const CircleAvatar(child: Icon(Icons.groups_rounded)),
-          title: Text(t['name']?.toString() ?? 'Team'),
-          subtitle: Text('Created ${t['created_at'] ?? ''}'),
-        )).toList());
-      }),
+    child: _loading ? const Center(child: CircularProgressIndicator()) :
+      _teams.isEmpty ? const Text('No teams yet. Create your first team above.') :
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Team roster (${_members.length})', style: const TextStyle(fontWeight: FontWeight.w800)),
+        if (_members.isEmpty) const Padding(
+          padding: EdgeInsets.all(12), child: Text('No registered players in this roster yet.'),
+        ),
+        ..._members.map((m) => ListTile(
+          leading: const CircleAvatar(child: Icon(Icons.person)),
+          title: Text(_profileName(m['user_id'].toString())),
+          subtitle: Text((m['member_role'] ?? 'player').toString()),
+        )),
+      ]),
   );
 }
 
