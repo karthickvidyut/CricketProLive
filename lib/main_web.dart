@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'web_workflows.dart';
 
 const _bg = Color(0xff050f1e);
 const _panel = Color(0xff10223a);
@@ -190,33 +191,14 @@ class _WebHomeState extends State<WebHome> {
       );
 
   Widget _page() {
-    if (_selected == 4) {
-      return _profilePage();
+    if (_selected == 4) return _profilePage();
+    if (!_cloudReady) {
+      return const _AuthPanel(message: 'Supabase is not configured. Configure the existing GitHub Actions build secrets to enable cloud workflows.');
     }
-    if (_selected == 1) {
-      return _modulePage(
-      'Match centre',
-      'Your match workspace will appear here once match and innings sync is enabled for web.',
-      Icons.sports_cricket_rounded,
-      ['Live scoreboards', 'Ball-by-ball timeline', 'Match summaries'],
-      );
-    }
-    if (_selected == 2) {
-      return _modulePage(
-      'Teams & players',
-      'Sign in to manage your permanent player profile. Team roster management is being prepared for web.',
-      Icons.groups_rounded,
-      ['Player directory', 'Team rosters', 'Player availability'],
-      );
-    }
-    if (_selected == 3) {
-      return _modulePage(
-      'Events',
-      'Event creation, invitations and voting are part of the next web integration stage.',
-      Icons.event_available_rounded,
-      ['Create an event', 'Invite players', 'YES / NO voting'],
-      );
-    }
+    if (_user == null) return const _AuthPanel(message: 'Sign in to access teams, events and matches.');
+    if (_selected == 1) return const WebMatchesPage();
+    if (_selected == 2) return const WebTeamsPage();
+    if (_selected == 3) return const WebEventsPage();
     return _overview();
   }
 
@@ -323,35 +305,6 @@ class _WebHomeState extends State<WebHome> {
         ),
       );
 
-  Widget _modulePage(String title, String description, IconData icon, List<String> features) => Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(icon, color: _cyan, size: 36),
-                    const SizedBox(height: 18),
-                    Text(title, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 10),
-                    Text(description, style: const TextStyle(color: Color(0xffb9cbd6), height: 1.5)),
-                    const SizedBox(height: 20),
-                    ...features.map((item) => ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.radio_button_checked, color: _cyan, size: 17),
-                      title: Text(item),
-                    )),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
 
   Widget _profilePage() {
     if (!_cloudReady) {

@@ -1,8 +1,9 @@
 name: Web build and deploy
+# Keep the active full-workflows feature branch under CI.
 
 on:
   push:
-    branches: [main, feat/web-shared-ui]
+    branches: [main, feat/web-shared-ui, feat/web-full-workflows]
     paths:
       - 'lib/**'
       - 'web/**'
@@ -52,7 +53,7 @@ jobs:
           path: build/web/
 
   deploy-web:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/web-full-workflows')
     needs: build-web
     runs-on: ubuntu-latest
     permissions:
