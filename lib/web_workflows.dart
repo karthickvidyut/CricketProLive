@@ -858,37 +858,163 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
       ..._balls.reversed.take(6).map((b) => Text(_commentary(b), style: const TextStyle(fontSize: 12))),
     ]), icon: Icons.table_chart_rounded);
 
+    final currentOverNumber = legalBalls ~/ 6 + 1;
+    final overBalls = _balls.where((b) => (b['over_number'] as num?)?.toInt() == currentOverNumber).toList();
+    final overTimeline = _dashCard('THIS OVER  •  $currentOverNumber', Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 7,
+      runSpacing: 7,
+      children: [
+        for (final ball in overBalls)
+          Container(
+            width: 37, height: 37,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: ball['is_wicket'] == true ? const Color(0xff9d263c)
+                : ball['extra_type'] == 'wide' ? const Color(0xff8a5a12)
+                : (ball['batter_runs'] == 4) ? const Color(0xff087b58)
+                : (ball['batter_runs'] == 6) ? const Color(0xff76249a)
+                : const Color(0xff203f5c),
+              border: Border.all(color: const Color(0xff66c8f4), width: 1.1),
+            ),
+            child: Text(
+              ball['is_wicket'] == true ? 'W'
+                : ball['extra_type'] == 'wide' ? 'WD'
+                : ball['extra_type'] == 'no_ball' ? 'NB'
+                : ball['extra_type'] == 'bye' ? 'B'
+                : ball['extra_type'] == 'leg_bye' ? 'LB'
+                : '${(ball['batter_runs'] as num?)?.toInt() ?? 0}',
+              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+            ),
+          ),
+        if (overBalls.isEmpty) const Text('Waiting for the first delivery', style: TextStyle(color: Color(0xffa9bfce))),
+      ],
+    ), icon: Icons.timeline_rounded);
+
+    final battingTable = _dashCard('BATTING', Column(children: [
+      const Row(children: [
+        Expanded(flex: 3, child: Text('BATTER', style: TextStyle(color: _cyan, fontSize: 10, fontWeight: FontWeight.w900))),
+        Expanded(child: Text('R', textAlign: TextAlign.center, style: TextStyle(color: _cyan, fontSize: 10, fontWeight: FontWeight.w900))),
+        Expanded(child: Text('B', textAlign: TextAlign.center, style: TextStyle(color: _cyan, fontSize: 10, fontWeight: FontWeight.w900))),
+        Expanded(child: Text('SR', textAlign: TextAlign.right, style: TextStyle(color: _cyan, fontSize: 10, fontWeight: FontWeight.w900))),
+      ]),
+      const Divider(height: 15),
+      ..._players.where((p) => _balls.any((b) => b['striker_id']?.toString() == p['id'].toString()) || p['id'].toString() == _strikerId || p['id'].toString() == _nonStrikerId).map((p) {
+        final id = p['id'].toString();
+        final facedBalls = _balls.where((b) => b['striker_id']?.toString() == id && b['extra_type'] != 'wide').toList();
+        final playerRuns = facedBalls.fold<int>(0, (sum, b) => sum + ((b['batter_runs'] as num?)?.toInt() ?? 0));
+        final sr = facedBalls.isEmpty ? 0.0 : playerRuns * 100 / facedBalls.length;
+        final onStrike = id == _strikerId;
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(children: [
+            Expanded(flex: 3, child: Text('${p['display_name']}${onStrike ? '  •' : ''}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: onStrike ? FontWeight.w900 : FontWeight.w600))),
+            Expanded(child: Text('$playerRuns', textAlign: TextAlign.center)),
+            Expanded(child: Text('${facedBalls.length}', textAlign: TextAlign.center)),
+            Expanded(child: Text(sr.toStringAsFixed(1), textAlign: TextAlign.right)),
+          ]),
+        );
+      }),
+      if (_players.isEmpty) const Text('Add players to start the scorecard.', style: TextStyle(color: Color(0xff9db3c0))),
+    ]), icon: Icons.sports_cricket_rounded);
+
+    final bowlingTable = _dashCard('BOWLING', Column(children: [
+      const Row(children: [
+        Expanded(flex: 3, child: Text('BOWLER', style: TextStyle(color: _cyan, fontSize: 10, fontWeight: FontWeight.w900))),
+        Expanded(child: Text('O', textAlign: TextAlign.center, style: TextStyle(color: _cyan, fontSize: 10, fontWeight: FontWeight.w900))),
+        Expanded(child: Text('R', textAlign: TextAlign.center, style: TextStyle(color: _cyan, fontSize: 10, fontWeight: FontWeight.w900))),
+        Expanded(child: Text('W', textAlign: TextAlign.right, style: TextStyle(color: _cyan, fontSize: 10, fontWeight: FontWeight.w900))),
+      ]),
+      const Divider(height: 15),
+      ..._players.where((p) => _balls.any((b) => b['bowler_id']?.toString() == p['id'].toString())).map((p) {
+        final id = p['id'].toString();
+        final deliveries = _balls.where((b) => b['bowler_id']?.toString() == id).toList();
+        final legal = deliveries.where((b) => b['is_legal'] == true).length;
+        final conceded = deliveries.fold<int>(0, (sum, b) => sum + ((b['batter_runs'] as num?)?.toInt() ?? 0) + ((b['extra_type'] == 'bye' || b['extra_type'] == 'leg_bye') ? 0 : ((b['extra_runs'] as num?)?.toInt() ?? 0)));
+        final wicketsTaken = deliveries.where((b) => b['is_wicket'] == true && b['dismissal_type'] != 'run_out').length;
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(children: [
+            Expanded(flex: 3, child: Text(p['display_name'].toString(), overflow: TextOverflow.ellipsis)),
+            Expanded(child: Text('${legal ~/ 6}.${legal % 6}', textAlign: TextAlign.center)),
+            Expanded(child: Text('$conceded', textAlign: TextAlign.center)),
+            Expanded(child: Text('$wicketsTaken', textAlign: TextAlign.right)),
+          ]),
+        );
+      }),
+      if (!_balls.any((b) => b['bowler_id'] != null)) const Text('Bowling figures appear after the first delivery.', style: TextStyle(color: Color(0xff9db3c0))),
+    ]), icon: Icons.sports_handball_rounded);
+
     if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     return Scaffold(
       backgroundColor: const Color(0xff050f1e),
       appBar: AppBar(
         backgroundColor: const Color(0xff071426),
         foregroundColor: Colors.white,
-        title: const Text('CricketPro Live  •  Umpire scoring', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        titleSpacing: 16,
+        title: Row(children: [
+          const Icon(Icons.sports_cricket_rounded, color: _cyan, size: 25),
+          const SizedBox(width: 9),
+          const Expanded(child: Text('CricketPro Live', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            decoration: BoxDecoration(color: const Color(0xff7b1428), borderRadius: BorderRadius.circular(20)),
+            child: const Text('● LIVE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+          ),
+        ]),
         actions: [
-          Container(margin: const EdgeInsets.symmetric(vertical: 13), padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(color: const Color(0xff7b1428), borderRadius: BorderRadius.circular(22)),
-            child: const Center(child: Text('● LIVE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)))),
           IconButton(tooltip: 'Local camera recording', icon: const Icon(Icons.videocam_rounded),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WebCameraRecordPage()))),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
         ],
       ),
       body: LayoutBuilder(builder: (context, c) {
-        if (c.maxWidth >= 1120) {
-          return Padding(padding: const EdgeInsets.all(12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 260, child: ListView(children: [matchInfo, const SizedBox(height: 10), selectors, const SizedBox(height: 10), roster])),
-            const SizedBox(width: 10),
-            Expanded(child: ListView(children: [score, const SizedBox(height: 10), scorecard, const SizedBox(height: 10), commentary, const SizedBox(height: 10), intelligence])),
-            const SizedBox(width: 10),
-            SizedBox(width: 330, child: ListView(children: [scoring])),
-          ]));
+        final desktop = c.maxWidth >= 1200;
+        final tablet = c.maxWidth >= 820;
+        if (desktop) {
+          return Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 245, child: ListView(children: [
+                matchInfo, const SizedBox(height: 10), selectors, const SizedBox(height: 10), roster,
+              ])),
+              const SizedBox(width: 12),
+              Expanded(child: ListView(children: [
+                score, const SizedBox(height: 10), overTimeline, const SizedBox(height: 10),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: battingTable), const SizedBox(width: 10), Expanded(child: bowlingTable),
+                ]),
+                const SizedBox(height: 10), scorecard, const SizedBox(height: 10), commentary, const SizedBox(height: 10), intelligence,
+              ])),
+              const SizedBox(width: 12),
+              SizedBox(width: 330, child: ListView(children: [scoring])),
+            ]),
+          );
+        }
+        if (tablet) {
+          return ListView(padding: const EdgeInsets.all(12), children: [
+            score, const SizedBox(height: 10), overTimeline,
+            const SizedBox(height: 10),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Column(children: [matchInfo, const SizedBox(height: 10), selectors, const SizedBox(height: 10), roster])),
+              const SizedBox(width: 10),
+              Expanded(child: Column(children: [scoring])),
+            ]),
+            const SizedBox(height: 10),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: battingTable), const SizedBox(width: 10), Expanded(child: bowlingTable),
+            ]),
+            const SizedBox(height: 10), scorecard, const SizedBox(height: 10), commentary, const SizedBox(height: 10), intelligence,
+          ]);
         }
         return ListView(padding: const EdgeInsets.all(12), children: [
-          matchInfo, const SizedBox(height: 10), score, const SizedBox(height: 10), selectors, const SizedBox(height: 10), scoring,
-          const SizedBox(height: 10), roster,
-          const SizedBox(height: 10), scorecard, const SizedBox(height: 10), commentary,
-          const SizedBox(height: 10), intelligence,
+          score, const SizedBox(height: 10), overTimeline,
+          const SizedBox(height: 10), scoring,
+          const SizedBox(height: 10), matchInfo, const SizedBox(height: 10), selectors,
+          const SizedBox(height: 10), battingTable, const SizedBox(height: 10), bowlingTable,
+          const SizedBox(height: 10), roster, const SizedBox(height: 10), scorecard,
+          const SizedBox(height: 10), commentary, const SizedBox(height: 10), intelligence,
         ]);
       }),
     );
