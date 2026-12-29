@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'web_workflows.dart';
@@ -63,6 +65,24 @@ class WebHome extends StatefulWidget {
 
 class _WebHomeState extends State<WebHome> {
   int _selected = 0;
+  StreamSubscription<AuthState>? _authSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    if (Supabase.instance.isInitialized) {
+      _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
   bool get _cloudReady => Supabase.instance.isInitialized;
   User? get _user => _cloudReady ? Supabase.instance.client.auth.currentUser : null;
 
@@ -203,108 +223,229 @@ class _WebHomeState extends State<WebHome> {
   }
 
   Widget _overview() => LayoutBuilder(builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 760;
+        final wide = constraints.maxWidth >= 820;
+        final player = (_user?.email?.split('@').first ?? 'Player').replaceAll('.', ' ');
         return SingleChildScrollView(
-          padding: EdgeInsets.all(wide ? 30 : 17),
+          padding: EdgeInsets.all(wide ? 30 : 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('WELCOME BACK, ${player.toUpperCase()}',
+                            style: const TextStyle(color: _cyan, fontSize: 10,
+                                letterSpacing: 1.7, fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 6),
+                        Text('Your cricket command centre',
+                            style: TextStyle(fontSize: wide ? 29 : 23,
+                                fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 5),
+                        const Text('Manage your squad, organise games and follow every delivery.',
+                            style: TextStyle(color: Color(0xffa9bfce), height: 1.4)),
+                      ],
+                    ),
+                  ),
+                  if (wide)
+                    FilledButton.icon(
+                      onPressed: () => setState(() => _selected = 1),
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Open match centre'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 20),
               Container(
                 width: double.infinity,
-                padding: EdgeInsets.all(wide ? 30 : 22),
+                padding: EdgeInsets.all(wide ? 27 : 20),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(24),
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xff123b60), Color(0xff0d2038), Color(0xff10223a)],
+                    colors: [Color(0xff14517a), Color(0xff0d2945), Color(0xff0a192c)],
                   ),
-                  border: Border.all(color: const Color(0xff28628a)),
+                  border: Border.all(color: const Color(0xff347eaa)),
+                  boxShadow: const [BoxShadow(color: Color(0x2600a6e8), blurRadius: 25, offset: Offset(0, 10))],
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('CRICKET, CONNECTED.',
-                        style: TextStyle(color: _cyan, fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 12),
-                    Text('Your game.\nOne live workspace.',
-                        style: TextStyle(fontSize: wide ? 38 : 30, height: 1.08, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 12),
-                    const Text('A responsive CricketPro Live web foundation, designed to complement the Android and iPhone app.',
-                        style: TextStyle(color: Color(0xffc0d3df), height: 1.5)),
-                    const SizedBox(height: 20),
-                    FilledButton.icon(
-                      onPressed: () => setState(() => _selected = 4),
-                      icon: const Icon(Icons.person_add_alt_1_rounded),
-                      label: Text(_user == null ? 'Connect your player profile' : 'View player profile'),
-                    ),
-                  ],
-                ),
+                child: wide
+                    ? Row(children: [
+                        Expanded(child: _heroCopy(wide)),
+                        const SizedBox(width: 20),
+                        Container(
+                          width: 150, height: 150,
+                          decoration: BoxDecoration(
+                            color: const Color(0x2226c8ff),
+                            borderRadius: BorderRadius.circular(26),
+                            border: Border.all(color: const Color(0x6659d7ff)),
+                          ),
+                          child: const Icon(Icons.sports_cricket_rounded, size: 86, color: _cyan),
+                        ),
+                      ])
+                    : _heroCopy(wide),
               ),
-              const SizedBox(height: 22),
-              const Text('YOUR CRICKET WORKSPACE',
-                  style: TextStyle(color: Color(0xff8ba8ba), fontSize: 11, letterSpacing: 1.5, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 25),
+              Row(children: [
+                const Expanded(child: Text('WORKSPACE',
+                    style: TextStyle(fontSize: 12, letterSpacing: 1.6,
+                        color: Color(0xff8ba8ba), fontWeight: FontWeight.w900))),
+                Text('4 CORE AREAS', style: TextStyle(fontSize: 10,
+                    color: Color(0xff68899e), fontWeight: FontWeight.w800)),
+              ]),
               const SizedBox(height: 12),
               GridView.count(
-                crossAxisCount: wide ? 3 : 1,
+                crossAxisCount: wide ? 2 : 1,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                childAspectRatio: wide ? 1.45 : 2.5,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
+                childAspectRatio: wide ? 2.45 : 3.15,
+                crossAxisSpacing: 13,
+                mainAxisSpacing: 13,
                 children: [
-                  _featureCard('Match centre', 'Scoreboard and match workspace', Icons.sports_cricket_rounded, () => setState(() => _selected = 1)),
-                  _featureCard('Teams & players', 'Player profiles and team rosters', Icons.groups_rounded, () => setState(() => _selected = 2)),
-                  _featureCard('Events & voting', 'Organise games and player availability', Icons.event_available_rounded, () => setState(() => _selected = 3)),
+                  _featureCard('Live match centre', 'Create matches, join by code and score ball by ball',
+                      Icons.sports_cricket_rounded, () => setState(() => _selected = 1)),
+                  _featureCard('Teams & players', 'Build team rosters and manage player availability',
+                      Icons.groups_rounded, () => setState(() => _selected = 2)),
+                  _featureCard('Events & voting', 'Schedule cricket events and collect YES / NO votes',
+                      Icons.event_available_rounded, () => setState(() => _selected = 3)),
+                  _featureCard('Player profile', 'Maintain your player details and preferred ground',
+                      Icons.badge_rounded, () => setState(() => _selected = 4)),
                 ],
               ),
+              const SizedBox(height: 24),
+              const Text('MATCH-DAY TOOLKIT',
+                  style: TextStyle(fontSize: 12, letterSpacing: 1.6,
+                      color: Color(0xff8ba8ba), fontWeight: FontWeight.w900)),
+              const SizedBox(height: 12),
+              _toolkitTile(Icons.videocam_rounded, 'Camera recording',
+                  'Browser camera preview and local recording are available. Export and persistent clip storage still need completion.',
+                  const Color(0xff59d7ff)),
+              const SizedBox(height: 9),
+              _toolkitTile(Icons.video_library_rounded, 'Dual-camera DRS',
+                  'Bowler-side and batting-side 30-second replay capture and device-to-device transfer are not yet implemented.',
+                  const Color(0xffffc36b)),
+              const SizedBox(height: 9),
+              _toolkitTile(Icons.wifi_off_rounded, 'Offline match continuity',
+                  'Offline queue, local Wi-Fi fallback and reconnect-safe event synchronisation remain to be built and tested.',
+                  const Color(0xffffc36b)),
               const SizedBox(height: 18),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Icon(Icons.info_outline_rounded, color: _cyan),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Text('Web foundation status: account connection and responsive navigation are included. Full scoring, camera/DRS and offline local-network features remain in the mobile app until their web-compatible services are implemented.',
-                            style: TextStyle(color: Color(0xffb9cbd6), height: 1.45)),
-                      ),
-                    ],
-                  ),
+              Container(
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  color: const Color(0xff0b1b2d),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xff25465f)),
                 ),
+                child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.verified_user_rounded, color: _cyan, size: 20),
+                  SizedBox(width: 11),
+                  Expanded(child: Text(
+                    'Cloud data is powered by Supabase. Match scoring and team/event workflows are available in this web build; camera DRS, offline LAN sync and complete innings/result workflows still require implementation and device testing.',
+                    style: TextStyle(color: Color(0xffb7cad6), height: 1.45, fontSize: 12),
+                  )),
+                ]),
               ),
             ],
           ),
         );
       });
 
-  Widget _featureCard(String title, String subtitle, IconData icon, VoidCallback onTap) => InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Icon(icon, color: _cyan, size: 27),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                    const SizedBox(height: 4),
-                    Text(subtitle, style: const TextStyle(color: Color(0xff9db3c0), fontSize: 12)),
-                  ],
-                ),
-              ],
+  Widget _heroCopy(bool wide) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('CRICKET, CONNECTED.',
+              style: TextStyle(color: _cyan, fontSize: 11,
+                  letterSpacing: 2, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 12),
+          Text('Every player. Every match.\\nOne live workspace.',
+              style: TextStyle(fontSize: wide ? 34 : 28,
+                  height: 1.12, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 11),
+          const Text('Bring your squad together, plan the next game and keep the score moving across devices.',
+              style: TextStyle(color: Color(0xffc0d3df), height: 1.5)),
+          const SizedBox(height: 18),
+          Wrap(spacing: 10, runSpacing: 9, children: [
+            FilledButton.icon(
+              onPressed: () => setState(() => _selected = 1),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Go to matches'),
             ),
+            OutlinedButton.icon(
+              onPressed: () => setState(() => _selected = 3),
+              style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
+                  side: const BorderSide(color: Color(0xff6ca6c7))),
+              icon: const Icon(Icons.event_rounded),
+              label: const Text('Plan an event'),
+            ),
+          ]),
+        ],
+      );
+
+  Widget _toolkitTile(IconData icon, String title, String description, Color accent) =>
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xff0d2038),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xff24445c)),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 38, height: 38,
+            decoration: BoxDecoration(color: accent.withOpacity(.12),
+                borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon, color: accent, size: 21),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text(description, style: const TextStyle(color: Color(0xff9db3c0),
+                fontSize: 12, height: 1.4)),
+          ])),
+        ]),
+      );
+
+  Widget _featureCard(String title, String subtitle, IconData icon, VoidCallback onTap) =>
+      Material(
+        color: const Color(0xff10243b),
+        borderRadius: BorderRadius.circular(19),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(19),
+          child: Container(
+            padding: const EdgeInsets.all(17),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(19),
+              border: Border.all(color: const Color(0xff254b67)),
+            ),
+            child: Row(children: [
+              Container(
+                width: 47, height: 47,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xff15517b), Color(0xff102d49)]),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: _cyan, size: 24),
+              ),
+              const SizedBox(width: 14),
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                  const SizedBox(height: 5),
+                  Text(subtitle, style: const TextStyle(color: Color(0xff9db3c0),
+                      fontSize: 11, height: 1.35)),
+                ],
+              )),
+              const Icon(Icons.arrow_forward_ios_rounded, color: Color(0xff6e9bb5), size: 15),
+            ]),
           ),
         ),
       );
-
 
   Widget _profilePage() {
     if (!_cloudReady) {
