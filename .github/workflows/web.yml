@@ -1,4 +1,4 @@
-name: Web build
+name: Web build and deploy
 
 on:
   push:
@@ -19,6 +19,9 @@ on:
       - '.github/workflows/web.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build-web:
     runs-on: ubuntu-latest
@@ -34,12 +37,31 @@ jobs:
         run: flutter analyze lib/main_web.dart
       - name: Build web release
         run: |
-          flutter build web --release --target lib/main_web.dart \
+          flutter build web --release --target lib/main_web.dart --base-href "/CricketProLive/" \
             --dart-define=SUPABASE_URL="${{ secrets.SUPABASE_URL }}" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="${{ secrets.SUPABASE_PUBLISHABLE_KEY }}"
-      - name: Upload web build
+      - name: Upload downloadable web build
         uses: actions/upload-artifact@v4
         with:
           name: cricketpro-live-web
           path: build/web/
           if-no-files-found: error
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web/
+
+  deploy-web:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build-web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
