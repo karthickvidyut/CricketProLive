@@ -48,7 +48,7 @@ app.post('/api/register',(q,s)=>{
 });
 app.post('/api/player/lookup',(q,s)=>{
  const email=String(q.body?.email||'').trim().toLowerCase();
- if(!/^\\S+@\\S+\\.\\S+$/.test(email))return bad(s,400,'Enter a valid email address');
+ if(!/^\S+@\S+\.\S+$/.test(email))return bad(s,400,'Enter a valid email address');
  const found=db.players.find(p=>p.email?.toLowerCase()===email);
  if(!found)return s.json({registered:false});
  s.json({registered:true,player:{id:found.id,name:found.name,email:found.email,photo:found.photo||'',role:found.role||'Player'},availability:db.availability.find(v=>v.email===email)||null});
