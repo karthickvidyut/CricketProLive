@@ -41,9 +41,9 @@ app.post('/api/register',(q,s)=>{
  const {name,email,phone,photo,role}=q.body;
  if(!String(name||'').trim())return bad(s,400,'Player name is required');
  if(!String(email||'').trim())return bad(s,400,'Email is required');
- if(!String(phone||'').trim())return bad(s,400,'Phone is required');
+ 
  if(db.players.some(p=>p.email?.toLowerCase()===String(email).trim().toLowerCase()))return bad(s,409,'This email is already registered');
- const p={id:randomUUID(),name:String(name).trim(),email:String(email).trim(),phone:String(phone).trim(),photo:photo||'',role:role||'Batter',runs:0,ballsFaced:0};
+ const p={id:randomUUID(),name:String(name).trim(),email:String(email).trim(),phone:String(phone||'').trim(),photo:photo||'',role:role||'Batter',runs:0,ballsFaced:0};
  db.players.push(p);publish();s.json(p);
 });
 app.post('/api/player/lookup',(q,s)=>{
