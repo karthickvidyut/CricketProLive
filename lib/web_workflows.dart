@@ -320,38 +320,57 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
 
   Future<void> _record({int batter = 0, int extra = 0, String extraType = 'none', bool wicket = false, String? dismissal}) async {
     if (_saving || _innings == null) return;
+    if (_strikerId == null || _nonStrikerId == null || _bowlerId == null || _strikerId == _nonStrikerId) {
+      setState(() => _notice = 'Add players and select a different striker, non-striker and bowler before scoring.');
+      return;
+    }
     setState(() { _saving = true; _notice = null; });
+    final striker = _strikerId!;
+    final nonStriker = _nonStrikerId!;
+    final bowler = _bowlerId!;
+    final legalBefore = (_innings!['legal_balls'] as num?)?.toInt() ?? 0;
+    final legal = extraType != 'wide' && extraType != 'no_ball';
+    final legalAfter = legalBefore + (legal ? 1 : 0);
     try {
-      final all = await _db.from('ball_events').select('sequence_no,legal_ball_number')
-        .eq('match_id', _matchId).eq('innings_id', _innings!['id']).order('sequence_no', ascending: false).limit(1);
-      final last = all.isEmpty ? null : all.first;
-      final sequence = (last?['sequence_no'] as int? ?? 0) + 1;
-      final legalBefore = (_innings!['legal_balls'] as int? ?? 0);
-      final legal = extraType != 'wide' && extraType != 'no_ball';
-      final legalAfter = legalBefore + (legal ? 1 : 0);
-      final over = legalBefore ~/ 6 + 1;
-      final ballNo = legalBefore % 6 + 1;
-      final teamRuns = batter + extra;
+      final all = await _db.from('ball_events').select('sequence_no')
+        .eq('match_id', _matchId).order('sequence_no', ascending: false).limit(1);
+      final sequence = (all.isEmpty ? 0 : (all.first['sequence_no'] as num).toInt()) + 1;
       await _db.from('ball_events').insert({
         'match_id': _matchId, 'innings_id': _innings!['id'],
-        'sequence_no': sequence, 'over_number': over,
-        'legal_ball_number': ballNo,
+        'sequence_no': sequence, 'over_number': legalBefore ~/ 6 + 1,
+        'legal_ball_number': legal ? legalBefore % 6 + 1 : null,
+        'striker_id': striker, 'non_striker_id': nonStriker, 'bowler_id': bowler,
         'batter_runs': batter, 'extra_type': extraType, 'extra_runs': extra,
         'is_wicket': wicket, 'dismissal_type': dismissal,
+        'dismissed_player_id': wicket ? striker : null,
         'is_legal': legal, 'event_time': DateTime.now().toUtc().toIso8601String(),
-        'client_event_id': 'web-${DateTime.now().microsecondsSinceEpoch}',
         'created_by': _uid,
       });
+      final teamRuns = batter + extra;
       await _db.from('innings').update({
-        'total_runs': (_innings!['total_runs'] as int? ?? 0) + teamRuns,
-        'wickets': (_innings!['wickets'] as int? ?? 0) + (wicket ? 1 : 0),
+        'total_runs': ((_innings!['total_runs'] as num?)?.toInt() ?? 0) + teamRuns,
+        'wickets': ((_innings!['wickets'] as num?)?.toInt() ?? 0) + (wicket ? 1 : 0),
         'legal_balls': legalAfter,
       }).eq('id', _innings!['id']);
-      _innings!['total_runs'] = (_innings!['total_runs'] as int? ?? 0) + teamRuns;
-      _innings!['wickets'] = (_innings!['wickets'] as int? ?? 0) + (wicket ? 1 : 0);
+      _innings!['total_runs'] = ((_innings!['total_runs'] as num?)?.toInt() ?? 0) + teamRuns;
+      _innings!['wickets'] = ((_innings!['wickets'] as num?)?.toInt() ?? 0) + (wicket ? 1 : 0);
       _innings!['legal_balls'] = legalAfter;
+      if (!wicket) {
+        if ((batter + extra).isOdd) {
+          _strikerId = nonStriker;
+          _nonStrikerId = striker;
+        }
+        if (legal && legalAfter > 0 && legalAfter % 6 == 0) {
+          final swap = _strikerId;
+          _strikerId = _nonStrikerId;
+          _nonStrikerId = swap;
+          _notice = 'Over complete: strike rotated. Select the next bowler.';
+        }
+      } else {
+        _notice = 'Wicket recorded. Choose an incoming batter below.';
+      }
       await _refreshBalls();
-      if (mounted) setState(() => _notice = 'Ball saved.');
+      if (mounted) setState(() {});
     } catch (e) {
       if (mounted) setState(() => _notice = 'Could not save ball: $e');
     } finally {
@@ -359,8 +378,41 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
     }
   }
 
+  String _playerName(String? id) {
+    final matches = _players.where((p) => p['id'].toString() == id);
+    return matches.isEmpty ? 'Not selected' : matches.first['display_name'].toString();
+  }
+
+  Future<void> _addPlayer() async {
+    final name = _newPlayer.text.trim();
+    if (name.isEmpty) return;
+    try {
+      await _db.from('match_players').insert({
+        'match_id': _matchId, 'display_name': name, 'playing_role': 'player', 'is_active': true,
+      });
+      _newPlayer.clear();
+      await _refreshBalls();
+      if (mounted) setState(() => _notice = '$name added to this match roster.');
+    } catch (e) {
+      if (mounted) setState(() => _notice = 'Could not add player: $e');
+    }
+  }
+
+  Widget _playerPicker(String label, String? value, ValueChanged<String?> changed, {String? exclude}) {
+    final options = _players.where((p) => p['id'].toString() != exclude).toList();
+    return DropdownButtonFormField<String>(
+      value: options.any((p) => p['id'].toString() == value) ? value : null,
+      decoration: InputDecoration(labelText: label),
+      items: options.map((p) => DropdownMenuItem<String>(
+        value: p['id'].toString(), child: Text(p['display_name'].toString()),
+      )).toList(),
+      onChanged: changed,
+    );
+  }
+
   @override
   void dispose() {
+    _newPlayer.dispose();
     if (_channel != null) _db.removeChannel(_channel!);
     super.dispose();
   }
