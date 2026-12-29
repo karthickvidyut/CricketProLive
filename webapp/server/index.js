@@ -18,13 +18,14 @@ const initial={
  players:[],
  teams:[{id:'A',name:'Team A',playerIds:[],captainId:null},{id:'B',name:'Team B',playerIds:[],captainId:null}],
  votes:[],
+ availability:[],
  awards:{manOfMatch:null,manOfSeries:null,todayPerformer:null},
  match:{status:'Not started',innings:1,battingTeam:'A',score:0,wickets:0,legalBalls:0,balls:[],strikerId:null,nonStrikerId:null,bowlerId:null,review:null},
  undoStack:[]
 };
 let db=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):initial;
 db.event={...initial.event,...db.event};
-db.players ||= []; db.votes ||= []; db.teams ||= initial.teams; db.awards ||= initial.awards;
+db.players ||= []; db.votes ||= []; db.availability ||= []; db.teams ||= initial.teams; db.awards ||= initial.awards;
 db.match={...initial.match,...db.match,balls:db.match?.balls||[]};
 db.undoStack ||= [];
 const save=()=>fs.writeFileSync(file,JSON.stringify(db,null,2));
@@ -44,6 +45,23 @@ app.post('/api/register',(q,s)=>{
  if(db.players.some(p=>p.email?.toLowerCase()===String(email).trim().toLowerCase()))return bad(s,409,'This email is already registered');
  const p={id:randomUUID(),name:String(name).trim(),email:String(email).trim(),phone:String(phone).trim(),photo:photo||'',role:role||'Batter',runs:0,ballsFaced:0};
  db.players.push(p);publish();s.json(p);
+});
+app.post('/api/player/lookup',(q,s)=>{
+ const email=String(q.body?.email||'').trim().toLowerCase();
+ if(!/^\\S+@\\S+\\.\\S+$/.test(email))return bad(s,400,'Enter a valid email address');
+ const found=db.players.find(p=>p.email?.toLowerCase()===email);
+ if(!found)return s.json({registered:false});
+ s.json({registered:true,player:{id:found.id,name:found.name,email:found.email,photo:found.photo||'',role:found.role||'Player'},availability:db.availability.find(v=>v.email===email)||null});
+});
+app.post('/api/availability',(q,s)=>{
+ const email=String(q.body?.email||'').trim().toLowerCase(),answer=q.body?.answer;
+ const found=db.players.find(p=>p.email?.toLowerCase()===email);
+ if(!found)return bad(s,404,'Register this player before submitting availability');
+ if(!['Yes','No'].includes(answer))return bad(s,400,'Choose Yes or No');
+ const prior=db.availability.find(v=>v.email===email);
+ if(prior){prior.answer=answer;prior.updatedAt=new Date().toISOString();}
+ else db.availability.push({id:randomUUID(),playerId:found.id,name:found.name,email,answer,updatedAt:new Date().toISOString()});
+ publish();s.json({ok:true,answer});
 });
 app.post('/api/vote',(q,s)=>{
  const {playerId,voter}=q.body;
