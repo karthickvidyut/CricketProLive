@@ -239,7 +239,16 @@ class _WebMatchesPageState extends State<WebMatchesPage> {
   final _code = TextEditingController();
   final _overs = TextEditingController(text: '7');
   bool _busy = false;
-  String? _message;
+  String? _message, _teamA, _teamB;
+  List<Map<String, dynamic>> _teams = [];
+  @override
+  void initState() { super.initState(); _loadTeams(); }
+  Future<void> _loadTeams() async {
+    try {
+      final rows = await _db.from('teams').select().order('name');
+      if (mounted) setState(() => _teams = List<Map<String, dynamic>>.from(rows));
+    } catch (_) {}
+  }
   Future<List<Map<String, dynamic>>> _load() async =>
       List<Map<String, dynamic>>.from(await _db.from('matches').select().order('created_at', ascending: false));
   Future<void> _create() async {
@@ -250,7 +259,7 @@ class _WebMatchesPageState extends State<WebMatchesPage> {
     setState(() { _busy = true; _message = null; });
     try {
       final row = await _db.from('matches').insert({
-        'created_by': _uid, 'title': _title.text.trim(), 'overs_limit': overs,
+        'created_by': _uid, 'title': _title.text.trim(), 'overs_limit': overs,\n        'team_a_id': _teamA, 'team_b_id': _teamB,
       }).select().single();
       await _db.from('match_devices').insert({
         'match_id': row['id'], 'user_id': _uid, 'device_role': 'umpire',
@@ -280,8 +289,7 @@ class _WebMatchesPageState extends State<WebMatchesPage> {
     action: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       TextField(controller: _title, decoration: const InputDecoration(labelText: 'Match title')),
       const SizedBox(height: 9),
-      TextField(controller: _overs, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs (1–100)')),
-      const SizedBox(height: 9),
+      TextField(controller: _overs, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Overs (1–100)')),\n      const SizedBox(height: 9),\n      DropdownButtonFormField<String>(value: _teamA, decoration: const InputDecoration(labelText: 'Batting team'), items: _teams.map((t) => DropdownMenuItem<String>(value: t['id'].toString(), child: Text(t['name'].toString()))).toList(), onChanged: (v) => setState(() => _teamA = v)),\n      const SizedBox(height: 8),\n      DropdownButtonFormField<String>(value: _teamB, decoration: const InputDecoration(labelText: 'Bowling team'), items: _teams.where((t) => t['id'].toString() != _teamA).map((t) => DropdownMenuItem<String>(value: t['id'].toString(), child: Text(t['name'].toString()))).toList(), onChanged: (v) => setState(() => _teamB = v)),\n      const SizedBox(height: 9),
       FilledButton(onPressed: _busy ? null : _create, child: const Text('Create match')),
       const Divider(height: 28),
       TextField(controller: _code, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Match join code')),
