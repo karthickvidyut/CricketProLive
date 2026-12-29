@@ -305,35 +305,6 @@ class _WebHomeState extends State<WebHome> {
         ),
       );
 
-  Widget _modulePage(String title, String description, IconData icon, List<String> features) => Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(icon, color: _cyan, size: 36),
-                    const SizedBox(height: 18),
-                    Text(title, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 10),
-                    Text(description, style: const TextStyle(color: Color(0xffb9cbd6), height: 1.5)),
-                    const SizedBox(height: 20),
-                    ...features.map((item) => ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.radio_button_checked, color: _cyan, size: 17),
-                      title: Text(item),
-                    )),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
 
   Widget _profilePage() {
     if (!_cloudReady) {
