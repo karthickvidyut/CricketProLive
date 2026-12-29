@@ -206,6 +206,9 @@ class _WebMatchesPageState extends State<WebMatchesPage> {
           leading: const Icon(Icons.sports_cricket, color: _cyan),
           title: Text(m['title']?.toString() ?? 'Match'),
           subtitle: Text('Code: ${m['join_code']} • ${m['overs_limit']} overs • ${m['status']}'),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => WebLiveScoringPage(match: m),
+          )),
         ))).toList());
       }),
   );
@@ -232,4 +235,163 @@ class _Workspace extends StatelessWidget {
       child,
     ]),
   ));
+}
+
+
+class WebLiveScoringPage extends StatefulWidget {
+  const WebLiveScoringPage({super.key, required this.match});
+  final Map<String, dynamic> match;
+  @override
+  State<WebLiveScoringPage> createState() => _WebLiveScoringPageState();
+}
+
+class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
+  Map<String, dynamic>? _innings;
+  List<Map<String, dynamic>> _balls = [];
+  bool _loading = true;
+  bool _saving = false;
+  String? _notice;
+  RealtimeChannel? _channel;
+  String get _matchId => widget.match['id'].toString();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _channel = _db.channel('web-live-$_matchId')
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'ball_events',
+        filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'match_id', value: _matchId),
+        callback: (_) => _refreshBalls(),
+      )
+      ..subscribe();
+  }
+
+  Future<void> _load() async {
+    try {
+      var innings = await _db.from('innings').select().eq('match_id', _matchId).eq('innings_number', 1).maybeSingle();
+      if (innings == null) {
+        innings = await _db.from('innings').insert({
+          'match_id': _matchId, 'innings_number': 1,
+          'total_runs': 0, 'wickets': 0, 'legal_balls': 0,
+        }).select().single();
+      }
+      _innings = Map<String, dynamic>.from(innings);
+      await _refreshBalls();
+    } catch (e) {
+      _notice = 'Could not open scoring: $e';
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _refreshBalls() async {
+    try {
+      final rows = await _db.from('ball_events').select()
+        .eq('match_id', _matchId).eq('innings_id', _innings?['id'])
+        .order('sequence_no', ascending: false).limit(30);
+      if (mounted) setState(() => _balls = List<Map<String, dynamic>>.from(rows));
+    } catch (_) {}
+  }
+
+  Future<void> _record({int batter = 0, int extra = 0, String extraType = 'none', bool wicket = false, String? dismissal}) async {
+    if (_saving || _innings == null) return;
+    setState(() { _saving = true; _notice = null; });
+    try {
+      final all = await _db.from('ball_events').select('sequence_no,legal_ball_number')
+        .eq('match_id', _matchId).eq('innings_id', _innings!['id']).order('sequence_no', ascending: false).limit(1);
+      final last = all.isEmpty ? null : all.first;
+      final sequence = (last?['sequence_no'] as int? ?? 0) + 1;
+      final legalBefore = (_innings!['legal_balls'] as int? ?? 0);
+      final legal = extraType != 'wide' && extraType != 'no_ball';
+      final legalAfter = legalBefore + (legal ? 1 : 0);
+      final over = legalBefore ~/ 6 + 1;
+      final ballNo = legalBefore % 6 + 1;
+      final teamRuns = batter + extra;
+      await _db.from('ball_events').insert({
+        'match_id': _matchId, 'innings_id': _innings!['id'],
+        'sequence_no': sequence, 'over_number': over,
+        'legal_ball_number': ballNo,
+        'batter_runs': batter, 'extra_type': extraType, 'extra_runs': extra,
+        'is_wicket': wicket, 'dismissal_type': dismissal,
+        'is_legal': legal, 'event_time': DateTime.now().toUtc().toIso8601String(),
+        'client_event_id': 'web-${DateTime.now().microsecondsSinceEpoch}',
+        'created_by': _uid,
+      });
+      await _db.from('innings').update({
+        'total_runs': (_innings!['total_runs'] as int? ?? 0) + teamRuns,
+        'wickets': (_innings!['wickets'] as int? ?? 0) + (wicket ? 1 : 0),
+        'legal_balls': legalAfter,
+      }).eq('id', _innings!['id']);
+      _innings!['total_runs'] = (_innings!['total_runs'] as int? ?? 0) + teamRuns;
+      _innings!['wickets'] = (_innings!['wickets'] as int? ?? 0) + (wicket ? 1 : 0);
+      _innings!['legal_balls'] = legalAfter;
+      await _refreshBalls();
+      if (mounted) setState(() => _notice = 'Ball saved.');
+    } catch (e) {
+      if (mounted) setState(() => _notice = 'Could not save ball: $e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_channel != null) _db.removeChannel(_channel!);
+    super.dispose();
+  }
+
+  String get _overs {
+    final n = _innings?['legal_balls'] as int? ?? 0;
+    return '${n ~/ 6}.${n % 6}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final runs = _innings?['total_runs'] as int? ?? 0;
+    final wickets = _innings?['wickets'] as int? ?? 0;
+    final legalBalls = _innings?['legal_balls'] as int? ?? 0;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.match['title']?.toString() ?? 'Live scoring')),
+      body: _loading ? const Center(child: CircularProgressIndicator()) :
+        ListView(padding: const EdgeInsets.all(18), children: [
+          Card(child: Padding(padding: const EdgeInsets.all(22), child: Column(children: [
+            const Text('LIVE SCORE', style: TextStyle(color: _cyan, letterSpacing: 2, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 12),
+            Text('$runs/$wickets', style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w900)),
+            Text('Overs $_overs / ${widget.match['overs_limit'] ?? 7}', style: const TextStyle(fontSize: 16, color: Color(0xffb7cbd8))),
+            const SizedBox(height: 6),
+            Text('$legalBalls legal balls', style: const TextStyle(color: Color(0xff8fa8b8))),
+          ]))),
+          const SizedBox(height: 16),
+          const Text('RECORD DELIVERY', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 9, runSpacing: 9, children: [
+            for (final n in [0, 1, 2, 3, 4, 6])
+              FilledButton(onPressed: _saving ? null : () => _record(batter: n), child: Text('$n runs')),
+            OutlinedButton(onPressed: _saving ? null : () => _record(extra: 1, extraType: 'wide'), child: const Text('Wide +1')),
+            OutlinedButton(onPressed: _saving ? null : () => _record(extraType: 'no_ball'), child: const Text('No-ball +0')),
+            OutlinedButton(onPressed: _saving ? null : () => _record(wicket: true, dismissal: 'lbw'), child: const Text('LBW')),
+            OutlinedButton(onPressed: _saving ? null : () => _record(wicket: true, dismissal: 'bowled'), child: const Text('Bowled')),
+          ]),
+          if (_saving) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
+          if (_notice != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_notice!, style: const TextStyle(color: _cyan))),
+          const SizedBox(height: 20),
+          const Text('RECENT DELIVERIES', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
+          const SizedBox(height: 8),
+          if (_balls.isEmpty) const Text('No deliveries recorded yet.'),
+          ..._balls.map((b) => ListTile(
+            dense: true,
+            leading: CircleAvatar(child: Text('${b['sequence_no']}')),
+            title: Text(b['is_wicket'] == true ? 'Wicket • ${b['dismissal_type'] ?? 'dismissal'}' :
+              b['extra_type'] == 'wide' ? 'Wide +1' : b['extra_type'] == 'no_ball' ? 'No-ball +0' : '${b['batter_runs'] ?? 0} runs'),
+            subtitle: Text('Over ${b['over_number'] ?? 1} • ${b['event_time'] ?? ''}'),
+          )),
+          const SizedBox(height: 10),
+          const Text('Scoring note: this first web scorer follows the configured custom rule: a wide adds one run; a no-ball adds zero team runs; both are not legal deliveries. Player attribution and strike rotation are the next scoring increment.', style: TextStyle(color: Color(0xff9db3c0), height: 1.4)),
+        ]),
+    );
+  }
 }
