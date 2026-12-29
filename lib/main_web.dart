@@ -137,7 +137,7 @@ class _WebHomeState extends State<WebHome> {
         ),
       );
 
-  Widget _brand() => Row(
+  Widget _brand({bool compact = false}) => Row(
         children: [
           Container(
             width: 42,
@@ -148,10 +148,11 @@ class _WebHomeState extends State<WebHome> {
             ),
             child: const Icon(Icons.sports_cricket_rounded, color: Colors.white, size: 25),
           ),
-          const SizedBox(width: 11),
+          SizedBox(width: compact ? 7 : 11),
           const Expanded(
-            child: Text('CricketPro\nLive',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, height: 1.05)),
+            child: Text('CricketPro Live',
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, height: 1.05)),
           ),
         ],
       );
@@ -173,18 +174,18 @@ class _WebHomeState extends State<WebHome> {
   }
 
   Widget _topBar(bool wide) => Container(
-        height: 76,
-        padding: EdgeInsets.symmetric(horizontal: wide ? 28 : 16),
+        height: wide ? 76 : 66,
+        padding: EdgeInsets.symmetric(horizontal: wide ? 28 : 12),
         decoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: Color(0xff1d394e))),
         ),
         child: Row(
           children: [
-            if (!wide) _brand() else Text(_sections[_selected].$1,
+            if (!wide) _brand(compact: true) else Text(_sections[_selected].$1,
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
             const Spacer(),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: EdgeInsets.symmetric(horizontal: wide ? 12 : 8, vertical: wide ? 8 : 6),
               decoration: BoxDecoration(
                 color: _panel,
                 borderRadius: BorderRadius.circular(30),
@@ -195,13 +196,14 @@ class _WebHomeState extends State<WebHome> {
                   Icon(_user == null ? Icons.cloud_off_rounded : Icons.cloud_done_rounded,
                       size: 16, color: _user == null ? Colors.orangeAccent : _cyan),
                   const SizedBox(width: 7),
-                  Text(_user == null ? 'Not signed in' : 'Cloud connected',
+                  if (wide) Text(_user == null ? 'Not signed in' : 'Cloud connected',
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 ],
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: wide ? 12 : 7),
             CircleAvatar(
+              radius: wide ? 20 : 17,
               backgroundColor: const Color(0xff174b70),
               child: Text(_user?.email?.substring(0, 1).toUpperCase() ?? 'P',
                   style: const TextStyle(fontWeight: FontWeight.w900)),
@@ -359,7 +361,7 @@ class _WebHomeState extends State<WebHome> {
               style: TextStyle(color: _cyan, fontSize: 11,
                   letterSpacing: 2, fontWeight: FontWeight.w900)),
           const SizedBox(height: 12),
-          Text('Every player. Every match.\\nOne live workspace.',
+          Text('Every player. Every match.\nOne live workspace.',
               style: TextStyle(fontSize: wide ? 34 : 28,
                   height: 1.12, fontWeight: FontWeight.w900)),
           const SizedBox(height: 11),
@@ -458,7 +460,15 @@ class _WebHomeState extends State<WebHome> {
   Widget _bottomNav() => NavigationBar(
         selectedIndex: _selected,
         onDestinationSelected: (value) => setState(() => _selected = value),
-        destinations: _sections.map((s) => NavigationDestination(icon: Icon(s.$2), label: s.$1)).toList(),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        height: 66,
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.dashboard_rounded), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.sports_cricket_rounded), label: 'Matches'),
+          NavigationDestination(icon: Icon(Icons.groups_rounded), label: 'Teams'),
+          NavigationDestination(icon: Icon(Icons.event_available_rounded), label: 'Events'),
+          NavigationDestination(icon: Icon(Icons.person_rounded), label: 'Profile'),
+        ],
       );
 }
 
