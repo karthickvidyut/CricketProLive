@@ -511,6 +511,35 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
     return runs + wickets * 20;
   }
 
+  Future<String> _seriesLeader() async {
+    final eventId = widget.match['event_id']?.toString();
+    if (eventId == null) return 'Link this match to an event to calculate the series leader.';
+    try {
+      final matchRows = await _db.from('matches').select('id').eq('event_id', eventId);
+      final matchIds = List<Map<String, dynamic>>.from(matchRows).map((m) => m['id'].toString()).toList();
+      if (matchIds.isEmpty) return 'No matches found in this event yet.';
+      final playerRows = await _db.from('match_players').select('id,user_id,display_name').inFilter('match_id', matchIds);
+      final idToUser = <String,String>{};
+      final names = <String,String>{};
+      for (final p in List<Map<String,dynamic>>.from(playerRows)) {
+        final user = p['user_id']?.toString() ?? p['id'].toString();
+        idToUser[p['id'].toString()] = user;
+        names[user] = p['display_name']?.toString() ?? 'Player';
+      }
+      final ballRows = await _db.from('ball_events').select('striker_id,bowler_id,batter_runs,is_wicket,dismissal_type').inFilter('match_id', matchIds);
+      final impact = <String,int>{};
+      for (final b in List<Map<String,dynamic>>.from(ballRows)) {
+        final batter = idToUser[b['striker_id']?.toString() ?? ''];
+        if (batter != null) impact[batter] = (impact[batter] ?? 0) + ((b['batter_runs'] as num?)?.toInt() ?? 0);
+        final bowler = idToUser[b['bowler_id']?.toString() ?? ''];
+        if (bowler != null && b['is_wicket'] == true && !['run_out','retired_hurt'].contains(b['dismissal_type'])) impact[bowler] = (impact[bowler] ?? 0) + 20;
+      }
+      if (impact.isEmpty) return 'Series leaderboard will appear after deliveries are scored.';
+      final best = impact.entries.toList()..sort((a,b) => b.value.compareTo(a.value));
+      return '${names[best.first.key] ?? 'Player'} • impact ${best.first.value} across ${matchIds.length} match(es), provisional.';
+    } catch (e) { return 'Series leaderboard unavailable: $e'; }
+  }
+
   String get _topPerformer {
     if (_players.isEmpty || _balls.isEmpty) return 'Awaiting match data';
     final sorted = [..._players]..sort((a,b) => _playerImpact(b['id'].toString()).compareTo(_playerImpact(a['id'].toString())));
@@ -808,7 +837,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
             const SizedBox(height: 5),
             Text('Today’s player of the day: $_topPerformer'),
             const SizedBox(height: 5),
-            const Text('Man of the Series: provisional until all matches linked to this event are included in the series leaderboard.'),
+            FutureBuilder<String>(future: _seriesLeader(), builder: (context, snap) => Text('Man of the Series (provisional): ${snap.data ?? 'Calculating event leaderboard…'}')),
           ]))),
           const SizedBox(height: 14),
           const Text('RECENT DELIVERIES', style: TextStyle(color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
