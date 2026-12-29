@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:camera/camera.dart';
+import 'package:video_player/video_player.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _cyan = Color(0xff59d7ff);
@@ -248,6 +250,9 @@ class WebLiveScoringPage extends StatefulWidget {
 class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
   Map<String, dynamic>? _innings;
   List<Map<String, dynamic>> _balls = [];
+  List<Map<String, dynamic>> _players = [];
+  final _newPlayer = TextEditingController();
+  String? _strikerId, _nonStrikerId, _bowlerId;
   bool _loading = true;
   bool _saving = false;
   String? _notice;
@@ -294,10 +299,22 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
           .eq('id', _innings!['id']).maybeSingle();
         if (latest != null) _innings = Map<String, dynamic>.from(latest);
       }
+      final playerRows = await _db.from('match_players').select()
+        .eq('match_id', _matchId).eq('is_active', true).order('display_name');
       final rows = await _db.from('ball_events').select()
         .eq('match_id', _matchId).eq('innings_id', _innings?['id'])
-        .order('sequence_no', ascending: false).limit(30);
-      if (mounted) setState(() => _balls = List<Map<String, dynamic>>.from(rows));
+        .order('sequence_no');
+      if (mounted) setState(() {
+        _players = List<Map<String, dynamic>>.from(playerRows);
+        _balls = List<Map<String, dynamic>>.from(rows);
+        final ids = _players.map((p) => p['id'].toString()).toSet();
+        if (_strikerId == null || !ids.contains(_strikerId)) _strikerId = _players.isNotEmpty ? _players.first['id'].toString() : null;
+        if (_nonStrikerId == null || !ids.contains(_nonStrikerId) || _nonStrikerId == _strikerId) {
+          final other = _players.where((p) => p['id'].toString() != _strikerId);
+          _nonStrikerId = other.isEmpty ? null : other.first['id'].toString();
+        }
+        if (_bowlerId == null || !ids.contains(_bowlerId)) _bowlerId = _players.length > 2 ? _players.last['id'].toString() : null;
+      });
     } catch (_) {}
   }
 
