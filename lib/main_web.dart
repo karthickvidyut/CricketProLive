@@ -394,7 +394,7 @@ class _WebHomeState extends State<WebHome> {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
             width: 38, height: 38,
-            decoration: BoxDecoration(color: accent.withOpacity(.12),
+            decoration: BoxDecoration(color: accent.withValues(alpha: .12),
                 borderRadius: BorderRadius.circular(12)),
             child: Icon(icon, color: accent, size: 21),
           ),
