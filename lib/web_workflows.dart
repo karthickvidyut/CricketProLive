@@ -254,8 +254,8 @@ class _WebMatchesPageState extends State<WebMatchesPage> {
       List<Map<String, dynamic>>.from(await _db.from('matches').select().order('created_at', ascending: false));
   Future<void> _create() async {
     final overs = int.tryParse(_overs.text) ?? 7;
-    if (_title.text.trim().isEmpty || overs < 1 || overs > 100) {
-      setState(() => _message = 'Enter a match title and overs between 1 and 100.'); return;
+    if (_title.text.trim().isEmpty || overs < 1 || overs > 100 || _teamA == null || _teamB == null || _teamA == _teamB) {
+      setState(() => _message = 'Enter a match title, choose two different teams and set overs between 1 and 100.'); return;
     }
     setState(() { _busy = true; _message = null; });
     try {
@@ -611,7 +611,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
       _innings!['wickets'] = ((_innings!['wickets'] as num?)?.toInt() ?? 0) + (wicket ? 1 : 0);
       _innings!['legal_balls'] = legalAfter;
       if (!wicket) {
-        final rotate = batter.isOdd || ((extraType == 'bye' || extraType == 'leg_bye') && extra.isOdd);
+        final rotate = batter.isOdd || ((extraType == 'wide' || extraType == 'bye' || extraType == 'leg_bye') && extra.isOdd);
         if (rotate) {
           _strikerId = nonStriker;
           _nonStrikerId = striker;
@@ -818,7 +818,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
         final id = p['id'].toString();
         final deliveries = _balls.where((b) => b['striker_id']?.toString() == id).toList();
         final batRuns = deliveries.fold<int>(0, (sum, b) => sum + ((b['batter_runs'] as num?)?.toInt() ?? 0));
-        final faced = deliveries.where((b) => b['extra_type'] != 'wide' && b['extra_type'] != 'no_ball').length;
+        final faced = deliveries.where((b) => b['extra_type'] != 'wide').length;
         final fours = deliveries.where((b) => (b['batter_runs'] as num?)?.toInt() == 4).length;
         final sixes = deliveries.where((b) => (b['batter_runs'] as num?)?.toInt() == 6).length;
         return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('${p['display_name']}   $batRuns   $faced   $fours   $sixes'));
