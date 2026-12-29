@@ -138,8 +138,8 @@ app.post('/api/ball',(q,s)=>{
  if(payload.nextBatterId&&!player(payload.nextBatterId))return bad(s,400,'Replacement batter not found');
  const extra=payload.extra||null;
  const wicket=Boolean(payload.wicket);
- const runs=Math.max(0,Number(payload.runs||0));
- const extraRuns=Math.max(0,Number(payload.extraRuns||0));
+ const runs=extra?0:Math.max(0,Number(payload.runs||0));
+ const extraRuns=extra==='wide'?1:extra==='no-ball'?0:Math.max(0,Number(payload.extraRuns||0));
  const legal=!['wide','no-ball'].includes(extra);
  const striker=player(m.strikerId);
  const before={match:JSON.parse(JSON.stringify(m)),players:JSON.parse(JSON.stringify(db.players))};
