@@ -659,8 +659,7 @@ class _WebLiveScoringPageState extends State<WebLiveScoringPage> {
               final dismissed = _balls.where((d) => d['dismissed_player_id']?.toString() == id);
               final status = dismissed.isEmpty ? 'Not out' : 'Out • ${dismissed.last['dismissal_type'] ?? ''}';
               return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
-                Expanded(flex: 3, child: Text('${p['display_name']}
-$status', style: const TextStyle(fontSize: 11))),
+                Expanded(flex: 3, child: Text('${p['display_name']}\n$status', style: const TextStyle(fontSize: 11))),
                 Expanded(child: Text('$r', textAlign: TextAlign.end)),
                 Expanded(child: Text('$balls', textAlign: TextAlign.end)),
                 Expanded(child: Text('$fours', textAlign: TextAlign.end)),
