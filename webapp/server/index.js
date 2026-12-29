@@ -1,15 +1,128 @@
-import express from 'express';import cors from 'cors';import fs from 'node:fs';import path from 'node:path';import{fileURLToPath}from'node:url';import{Server}from'socket.io';import{createServer}from'node:http';import{randomUUID}from'node:crypto';
-const dir=path.dirname(fileURLToPath(import.meta.url)),file=path.join(dir,'data.json'),app=express();app.use(cors());app.use(express.json({limit:'20mb'}));
-const initial={event:{name:'CricketPro Premier League',venue:'Community Cricket Ground',date:'2026-12-28',time:'18:00',overs:10},players:[],teams:[{id:'A',name:'Team A',playerIds:[],captainId:null},{id:'B',name:'Team B',playerIds:[],captainId:null}],votes:[],match:{status:'Not started',innings:1,battingTeam:'A',score:0,wickets:0,legalBalls:0,balls:[],strikerId:null,nonStrikerId:null,bowlerId:null,review:null}};
-let db=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):initial;const save=()=>fs.writeFileSync(file,JSON.stringify(db,null,2)),http=createServer(app),io=new Server(http,{cors:{origin:'*'}}),publish=()=>{save();io.emit('state',db)};
-app.get('/api/state',(q,s)=>s.json(db));app.post('/api/event',(q,s)=>{db.event={...db.event,...q.body};publish();s.json(db.event)});
-app.post('/api/register',(q,s)=>{if(!q.body.name?.trim())return s.status(400).json({error:'Name required'});if(!q.body.email||!q.body.phone)return s.status(400).json({error:'Email and phone are required'});let p={id:randomUUID(),name:q.body.name.trim(),email:q.body.email||'',phone:q.body.phone||'',photo:q.body.photo||'',role:q.body.role||'Batter'};db.players.push(p);publish();s.json(p)});
-app.post('/api/vote',(q,s)=>{let{playerId,voter}=q.body;if(!db.players.some(p=>p.id===playerId))return s.status(404).json({error:'Player not found'});if(!String(voter||'').trim())return s.status(400).json({error:'Voter identifier required'});if(db.votes.some(v=>v.voter.toLowerCase()===String(voter).toLowerCase()))return s.status(409).json({error:'This voter has already voted'});db.votes.push({id:randomUUID(),playerId,voter:String(voter)});publish();s.json({ok:true})});
-app.post('/api/team/assign',(q,s)=>{let{playerId,teamId}=q.body;db.teams.forEach(t=>t.playerIds=t.playerIds.filter(x=>x!==playerId));let t=db.teams.find(x=>x.id===teamId);if(t)t.playerIds.push(playerId);publish();s.json(db.teams)});
-app.post('/api/team/name',(q,s)=>{const t=db.teams.find(x=>x.id===q.body.teamId);if(!t)return s.status(404).json({error:'Team not found'});if(!String(q.body.name||'').trim())return s.status(400).json({error:'Team name required'});t.name=String(q.body.name).trim();publish();s.json(t)});\napp.post('/api/team/captain',(q,s)=>{let t=db.teams.find(x=>x.id===q.body.teamId);if(t)t.captainId=q.body.playerId;publish();s.json(t)});
-app.post('/api/match/start',(q,s)=>{db.match.status='Live';Object.assign(db.match,q.body);publish();s.json(db.match)});
-app.post('/api/ball',(q,s)=>{let m=db.match;if(m.status!=='Live')return s.status(400).json({error:'Start the match first'});let b={id:randomUUID(),...q.body,createdAt:new Date().toISOString()};m.balls.push(b);m.score+=Number(b.runs||0)+Number(b.extraRuns||0);if(b.wicket)m.wickets++;if(!['wide','no-ball'].includes(b.extra))m.legalBalls++;if(b.wicket&&b.dismissal!=='run out')m.strikerId=m.nonStrikerId;else if(Number(b.runs||0)%2)[m.strikerId,m.nonStrikerId]=[m.nonStrikerId,m.strikerId];if(m.legalBalls%6===0&&m.legalBalls>0)[m.strikerId,m.nonStrikerId]=[m.nonStrikerId,m.strikerId];publish();s.json(m)});
-app.post('/api/undo',(q,s)=>{let m=db.match,b=m.balls.pop();if(b){m.score-=Number(b.runs||0)+Number(b.extraRuns||0);if(b.wicket)m.wickets--;if(!['wide','no-ball'].includes(b.extra))m.legalBalls--}publish();s.json(m)});
+import express from 'express';
+import cors from 'cors';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {Server} from 'socket.io';
+import {createServer} from 'node:http';
+import {randomUUID} from 'node:crypto';
+
+const dir=path.dirname(fileURLToPath(import.meta.url));
+const file=path.join(dir,'data.json');
+const app=express();
+app.use(cors());
+app.use(express.json({limit:'25mb'}));
+
+const initial={
+ event:{name:'CricketPro Premier League',venue:'Community Cricket Ground, Edison, NJ',date:'2026-12-28',time:'18:00',overs:10},
+ players:[],
+ teams:[{id:'A',name:'Team A',playerIds:[],captainId:null},{id:'B',name:'Team B',playerIds:[],captainId:null}],
+ votes:[],
+ match:{status:'Not started',innings:1,battingTeam:'A',score:0,wickets:0,legalBalls:0,balls:[],strikerId:null,nonStrikerId:null,bowlerId:null,review:null},
+ undoStack:[]
+};
+let db=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):initial;
+db.event={...initial.event,...db.event};
+db.players ||= []; db.votes ||= []; db.teams ||= initial.teams;
+db.match={...initial.match,...db.match,balls:db.match?.balls||[]};
+db.undoStack ||= [];
+const save=()=>fs.writeFileSync(file,JSON.stringify(db,null,2));
+const http=createServer(app);
+const io=new Server(http,{cors:{origin:'*'}});
+const publish=()=>{save();io.emit('state',db)};
+const bad=(res,status,error)=>res.status(status).json({error});
+const player=id=>db.players.find(p=>p.id===id);
+
+app.get('/api/state',(q,s)=>s.json(db));
+app.post('/api/event',(q,s)=>{db.event={...db.event,...q.body};publish();s.json(db.event)});
+app.post('/api/register',(q,s)=>{
+ const {name,email,phone,photo,role}=q.body;
+ if(!String(name||'').trim())return bad(s,400,'Player name is required');
+ if(!String(email||'').trim())return bad(s,400,'Email is required');
+ if(!String(phone||'').trim())return bad(s,400,'Phone is required');
+ if(db.players.some(p=>p.email?.toLowerCase()===String(email).trim().toLowerCase()))return bad(s,409,'This email is already registered');
+ const p={id:randomUUID(),name:String(name).trim(),email:String(email).trim(),phone:String(phone).trim(),photo:photo||'',role:role||'Batter',runs:0,ballsFaced:0};
+ db.players.push(p);publish();s.json(p);
+});
+app.post('/api/vote',(q,s)=>{
+ const {playerId,voter}=q.body;
+ if(!player(playerId))return bad(s,404,'Player not found');
+ if(!String(voter||'').trim())return bad(s,400,'Voter identifier required');
+ if(db.votes.some(v=>v.voter.toLowerCase()===String(voter).trim().toLowerCase()))return bad(s,409,'This voter has already voted');
+ db.votes.push({id:randomUUID(),playerId,voter:String(voter).trim()});publish();s.json({ok:true});
+});
+app.post('/api/team/name',(q,s)=>{
+ const t=db.teams.find(x=>x.id===q.body.teamId);
+ if(!t)return bad(s,404,'Team not found');
+ if(!String(q.body.name||'').trim())return bad(s,400,'Team name required');
+ t.name=String(q.body.name).trim();publish();s.json(t);
+});
+app.post('/api/team/assign',(q,s)=>{
+ const {playerId,teamId}=q.body;
+ if(!player(playerId))return bad(s,404,'Player not found');
+ db.teams.forEach(t=>t.playerIds=t.playerIds.filter(x=>x!==playerId));
+ const t=db.teams.find(x=>x.id===teamId);
+ if(t)t.playerIds.push(playerId);
+ publish();s.json(db.teams);
+});
+app.post('/api/team/captain',(q,s)=>{
+ const t=db.teams.find(x=>x.id===q.body.teamId);
+ if(!t)return bad(s,404,'Team not found');
+ t.captainId=q.body.playerId||null;publish();s.json(t);
+});
+app.post('/api/match/start',(q,s)=>{
+ const {strikerId,nonStrikerId,bowlerId,battingTeam}=q.body;
+ if(strikerId!==undefined&&!player(strikerId))return bad(s,400,'Select a valid striker');
+ if(nonStrikerId!==undefined&&!player(nonStrikerId))return bad(s,400,'Select a valid non-striker');
+ if(strikerId&&strikerId===nonStrikerId)return bad(s,400,'Striker and non-striker must be different players');
+ if(bowlerId!==undefined&&!player(bowlerId))return bad(s,400,'Select a valid bowler');
+ if(battingTeam!==undefined&&!db.teams.some(t=>t.id===battingTeam))return bad(s,400,'Select a valid batting team');
+ Object.assign(db.match,q.body,{status:'Live'});publish();s.json(db.match);
+});
+app.post('/api/ball',(q,s)=>{
+ const m=db.match;
+ if(m.status!=='Live')return bad(s,400,'Start the match first');
+ if(!m.strikerId||!m.nonStrikerId||!m.bowlerId)return bad(s,400,'Select striker, non-striker and bowler before scoring');
+ const payload=q.body||{};
+ const extra=payload.extra||null;
+ const wicket=Boolean(payload.wicket);
+ const runs=Math.max(0,Number(payload.runs||0));
+ const extraRuns=Math.max(0,Number(payload.extraRuns||0));
+ const legal=!['wide','no-ball'].includes(extra);
+ const striker=player(m.strikerId);
+ const before={match:JSON.parse(JSON.stringify(m)),players:JSON.parse(JSON.stringify(db.players))};
+ db.undoStack.push(before);
+ const b={id:randomUUID(),innings:m.innings||1,over:Math.floor((m.legalBalls||0)/6),ballInOver:(m.legalBalls||0)%6+1,runs,extra,extraRuns,wicket,dismissal:payload.dismissal||null,dismissedPlayerId:payload.dismissedPlayerId||m.strikerId,createdAt:new Date().toISOString(),strikerId:m.strikerId,bowlerId:m.bowlerId};
+ m.balls.push(b);
+ m.score+=runs+extraRuns;
+ if(wicket){
+  m.wickets++;
+  const dismissed=player(b.dismissedPlayerId);
+  if(dismissed){dismissed.out=true;dismissed.dismissal=b.dismissal||'Out';}
+  if(b.dismissedPlayerId===m.strikerId)m.strikerId=null;
+  else if(b.dismissedPlayerId===m.nonStrikerId)m.nonStrikerId=null;
+ }
+ if(striker&&extra!=='wide'){
+  striker.runs=(striker.runs||0)+runs;
+  striker.ballsFaced=(striker.ballsFaced||0)+1;
+ }
+ if(legal)m.legalBalls++;
+ if(!wicket&&runs%2===1)[m.strikerId,m.nonStrikerId]=[m.nonStrikerId,m.strikerId];
+ if(legal&&m.legalBalls%6===0)[m.strikerId,m.nonStrikerId]=[m.strikerId,m.nonStrikerId];
+ if(wicket&&payload.nextBatterId){
+  if(!player(payload.nextBatterId))return bad(s,400,'Replacement batter not found');
+  if(!m.strikerId)m.strikerId=payload.nextBatterId;else if(!m.nonStrikerId)m.nonStrikerId=payload.nextBatterId;
+ }
+ publish();s.json(m);
+});
+app.post('/api/undo',(q,s)=>{
+ const previous=db.undoStack.pop();
+ if(!previous)return bad(s,400,'There is no delivery to undo');
+ db.match=previous.match;db.players=previous.players;publish();s.json(db.match);
+});
 app.post('/api/review',(q,s)=>{db.match.review={id:randomUUID(),...q.body,createdAt:new Date().toISOString()};publish();s.json(db.match.review)});
 app.post('/api/match/end',(q,s)=>{db.match.status='Completed';publish();s.json(db.match)});
-app.use(express.static(path.join(dir,'../dist')));app.get('*',(q,s)=>{const p=path.join(dir,'../dist/index.html');fs.existsSync(p)?s.sendFile(p):s.status(404).send('Build the web client first.')});io.on('connection',s=>s.emit('state',db));http.listen(process.env.PORT||4000,()=>console.log('CricketPro server listening'));
+app.use(express.static(path.join(dir,'../dist')));
+app.get('*',(q,s)=>{const p=path.join(dir,'../dist/index.html');fs.existsSync(p)?s.sendFile(p):s.status(404).send('Build the web client first.')});
+io.on('connection',s=>s.emit('state',db));
+http.listen(process.env.PORT||4000,()=>console.log('CricketPro server listening'));
