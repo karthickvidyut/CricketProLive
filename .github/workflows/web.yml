@@ -1,0 +1,45 @@
+name: Web build
+
+on:
+  push:
+    branches: [main, feat/web-shared-ui]
+    paths:
+      - 'lib/**'
+      - 'web/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/web.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'web/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/web.yml'
+  workflow_dispatch:
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Analyze web entry point
+        run: flutter analyze lib/main_web.dart
+      - name: Build web release
+        run: |
+          flutter build web --release --target lib/main_web.dart \
+            --dart-define=SUPABASE_URL="${{ secrets.SUPABASE_URL }}" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="${{ secrets.SUPABASE_PUBLISHABLE_KEY }}"
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: cricketpro-live-web
+          path: build/web/
+          if-no-files-found: error

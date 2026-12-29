@@ -1,0 +1,9 @@
+{
+  "name": "CricketPro Live",
+  "short_name": "CricketPro",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#050f1e",
+  "theme_color": "#050f1e",
+  "description": "CricketPro Live web workspace"
+}
